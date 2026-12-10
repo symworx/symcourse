@@ -22,10 +22,19 @@ presets:
     shape: course
     runtime: uv
     org: msia
+  writing:
+    description: Rubric pack with no language runtime
+    shape: training
+    runtime: none
+    org: none
 
 shapes:
   course:
     description: Assignments, lectures, docs, public sample data
+    command: new
+    runtimes:
+      - none
+      - uv
     dirs:
       - assignments
       - data/public
@@ -64,6 +73,24 @@ shapes:
         dest: lectures/README.md
       - src: shapes/course/lectures/_quarto.yml.tpl
         dest: lectures/_quarto.yml
+  training:
+    description: Tasks with a brief, a workspace, and a check
+    command: train
+    runtimes:
+      - none
+    dirs:
+      - trainings
+    files:
+      - src: shapes/training/README.md.tpl
+        dest: README.md
+      - src: shapes/training/CONTRIBUTING.md.tpl
+        dest: CONTRIBUTING.md
+      - src: shapes/training/AGENTS.md.tpl
+        dest: AGENTS.md
+      - src: shapes/training/gitignore.tpl
+        dest: .gitignore
+      - src: shapes/training/trainings/README.md.tpl
+        dest: trainings/README.md
 
 runtimes:
   none:

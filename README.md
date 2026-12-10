@@ -1,7 +1,8 @@
 # symcourse
 
-Scaffold a **course repository**: layout, runtime, and identity. Agent
-packs come from [symworx/symkit](https://github.com/symworx/symkit).
+Scaffold a **course repository**: layout, runtime, and identity. `symcourse train`
+scaffolds a **training pack**: a brief, a workspace, and a check for each task.
+Agent packs come from [symworx/symkit](https://github.com/symworx/symkit).
 
 The default is **course- and university-agnostic**. UNCG MSIA / IAN is an
 optional overlay (`--preset msia`), not the product.
@@ -64,6 +65,64 @@ cargo install --locked symcourse
 `--course-number` and `--course-title` are required (`--code` and `--title`
 are aliases). Existing files are skipped.
 
+## Training packs
+
+`symcourse train` does not read a department file and does not install agents.
+The default runtime is `none`, so a writing task and a later code task can share
+one pack. This slice writes rubric checks. A command check in `check.yaml` still
+runs. `symcourse new` rejects shape `training` and preset `writing`.
+
+```bash
+./cli/symcourse train new abstract-workshop \
+  --title "Abstract workshop" \
+  --preset writing
+
+./cli/symcourse train add-module \
+  --title "Greet by name" \
+  --file greet.py
+
+./cli/symcourse train add-module \
+  --title "Say why it compiles" \
+  --file response.md \
+  --solutions
+
+./cli/symcourse train add revise-abstract \
+  --title "Revise the abstract"
+
+./cli/symcourse train check
+./cli/symcourse train check --solutions
+./cli/symcourse train export --learner ../abstract-workshop-learner
+./cli/symcourse train export --learner ../abstract-workshop-answers --with-solutions
+```
+
+`train new` writes `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.gitignore`,
+`training.yaml`, and `trainings/README.md`, then `git init` on the local default branch.
+`train add-module` writes the next `trainings/module-NN/` with `brief.md`,
+`workspace/instructions.md`, `workspace/.gitkeep`, a rubric `check.yaml` that
+names `--file` and `check/rubric.md`. It does not write the
+working file. `--solutions` writes an empty `solutions/<file>`. The module title
+is recorded in `training.yaml` and in the root `README.md` table. That README
+ends with one copyright line and a link to this package. Module files do not.
+The workspace gitignore block is rewritten from every `workspace/.gitkeep`.
+List another tracked file there and run `symcourse train new` again.
+
+`train add` still writes `trainings/<slug>/` with `brief.md`,
+`workspace/response.md`, `check.yaml`, and `check/rubric.md`.
+`--solutions` also writes `solutions/response.md`. Existing files are left alone.
+`train add` can also run inside a course tree. It adds `trainings/` and
+`training.yaml` and does not rewrite course files. `train add-module` skips a
+README that is not a training pack.
+
+`solutions/` is optional and holds the sample in the same shape as the files the
+learner edits. The task text for a module is `workspace/instructions.md`.
+`export --learner` copies the pack and skips every `solutions/` directory and `.git`.
+A leftover `author/` directory is skipped too.
+`--with-solutions` keeps `solutions/`. `train check --solutions` lays `solutions/`
+onto a copy of the workspace and runs command checks there. When `check.yaml`
+sets `work:`, a missing learner file prints `create workspace/<file>` and the
+command does not run. A rubric task with that file present is listed for a
+person. A task with no `solutions/` directory is reported and skipped.
+
 If `symkit` is on `PATH`, `new` then runs:
 
 ```bash
@@ -88,8 +147,8 @@ org ids in the scaffolder.
 
 | Flag | Default | Meaning |
 |:--|:--|:--|
-| `--shape` | `course` | Folder spine: assignments, lectures, docs, data |
-| `--runtime` | `none` | `none` or `uv` (Containerfile, pyproject, devcontainer) |
+| `--shape` | `course` | Folder spine: assignments, lectures, docs, data. `training` is `symcourse train` |
+| `--runtime` | `none` | Course: `none` or `uv`. Training: `none` |
 | `--org` | `none` | Identity overlay. `msia` = Canvas, uncg-msia remotes, org release |
 | `--preset` | (none) | Named combo; `msia` = course + uv + msia. Other flags override |
 | `--lms` | `the course LMS` | Substituted as `__LMS__` (org `msia` sets Canvas unless overridden) |

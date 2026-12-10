@@ -3,6 +3,10 @@
 
 use std::{
     env,
+    io::{
+        self,
+        Write,
+    },
     path::PathBuf,
     process::ExitCode,
 };
@@ -15,17 +19,25 @@ use clap::{
 };
 use symcourse::{
     assets::find_root,
-    error::Result,
+    error::{
+        Error,
+        Result,
+    },
     scaffold::{
         self,
         NewCourse,
+    },
+    train::{
+        self,
+        AddTask,
+        NewPack,
     },
 };
 
 #[derive(Parser)]
 #[command(
     name = "symcourse",
-    about = "Scaffold a course repository from catalog.yaml (shape + runtime + org).",
+    about = "Scaffold a course repository or a training pack from catalog.yaml.",
     after_help = "\
 Departments:
   ~/.local/symcourse/department.yml: slug, name, org, runtime, LMS, GitHub org, and course-number prefixes.
@@ -50,6 +62,8 @@ enum Command {
     Help,
     /// Scaffold a course repository
     New(Box<NewArgs>),
+    /// Scaffold a training pack, add a task, run checks, or export a learner copy
+    Train(TrainArgs),
     /// Write a department file. Shortcut for the new choice in `departments`
     #[command(hide = true)]
     Create(CreateArgs),
@@ -110,6 +124,109 @@ struct DepartmentPathArgs {
 }
 
 #[derive(Args)]
+#[command(subcommand_required = true, arg_required_else_help = true)]
+struct TrainArgs {
+    #[command(subcommand)]
+    command: TrainCommand,
+}
+
+#[derive(Subcommand)]
+enum TrainCommand {
+    /// Scaffold a training pack (brief, workspace, and check)
+    New(TrainNewArgs),
+    /// Add a rubric task under trainings/<slug>/
+    Add(TrainAddArgs),
+    /// Add the next module-NN. The learner creates the working file
+    AddModule(TrainAddModuleArgs),
+    /// List rubric tasks and run command checks
+    Check(TrainCheckArgs),
+    /// Copy a pack for a learner. solutions/ is omitted unless --with-solutions
+    Export(TrainExportArgs),
+}
+
+#[derive(Args)]
+struct TrainNewArgs {
+    /// Pack / directory name, e.g. abstract-workshop
+    name: String,
+    /// Destination (default: ./<name> under the working directory)
+    outdir: Option<PathBuf>,
+    /// Human title
+    #[arg(long)]
+    title: String,
+    /// Pack runtime (default: none)
+    #[arg(long)]
+    runtime: Option<String>,
+    /// Named combo. writing = training + none. Course presets are rejected
+    #[arg(long)]
+    preset: Option<String>,
+    /// GitHub org for clone URLs
+    #[arg(long = "github-org")]
+    github_org: Option<String>,
+}
+
+#[derive(Args)]
+struct TrainAddArgs {
+    /// Task slug, e.g. revise-abstract
+    slug: String,
+    /// Pack or course directory (default: working directory)
+    dir: Option<PathBuf>,
+    /// Task title (default: the slug)
+    #[arg(long)]
+    title: Option<String>,
+    /// Check kind. This slice writes rubric checks
+    #[arg(long, default_value = "rubric")]
+    check: String,
+    /// Runtime recorded on this task. Must be one the training shape allows
+    #[arg(long)]
+    runtime: Option<String>,
+    /// Also write solutions/response.md beside the workspace
+    #[arg(long)]
+    solutions: bool,
+}
+
+#[derive(Args)]
+struct TrainAddModuleArgs {
+    /// Pack or course directory (default: working directory)
+    dir: Option<PathBuf>,
+    /// Module title
+    #[arg(long)]
+    title: String,
+    /// Working file the learner creates, relative to workspace/
+    #[arg(long, default_value = "response.md")]
+    file: String,
+    /// Also write an empty solutions/<file>
+    #[arg(long)]
+    solutions: bool,
+}
+
+#[derive(Args)]
+struct TrainCheckArgs {
+    /// One task slug (default: every task in training.yaml)
+    slug: Option<String>,
+    /// Pack directory (default: working directory)
+    #[arg(long)]
+    dir: Option<PathBuf>,
+    /// Overlay solutions/ onto a copy of the workspace and run command checks there
+    #[arg(long)]
+    solutions: bool,
+}
+
+#[derive(Args)]
+struct TrainExportArgs {
+    /// Destination directory. Must not already exist
+    dest: PathBuf,
+    /// Pack directory (default: working directory)
+    #[arg(long)]
+    pack: Option<PathBuf>,
+    /// Omit solutions/ unless --with-solutions
+    #[arg(long, required = true)]
+    learner: bool,
+    /// Keep solutions/ in the learner copy
+    #[arg(long)]
+    with_solutions: bool,
+}
+
+#[derive(Args)]
 struct NewArgs {
     /// Repo / directory name, e.g. bio-101
     course_name: String,
@@ -157,8 +274,17 @@ struct NewArgs {
 }
 
 fn main() -> ExitCode {
+    // `println!` panics on EPIPE. A closed pipe means the reader finished.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if pipe_closed_message(&info.to_string()) {
+            std::process::exit(0);
+        }
+        default_hook(info);
+    }));
     match run() {
         Ok(()) => ExitCode::SUCCESS,
+        Err(err) if is_broken_pipe(&err) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("error: {err}");
             ExitCode::from(1)
@@ -166,20 +292,31 @@ fn main() -> ExitCode {
     }
 }
 
+/// Rust reports `EPIPE` as an error instead of the default signal.
+fn is_broken_pipe(err: &Error) -> bool {
+    matches!(err, Error::Io(source) if source.kind() == io::ErrorKind::BrokenPipe)
+}
+
+fn pipe_closed_message(text: &str) -> bool {
+    let printing = text.contains("failed printing to stdout") || text.contains("failed printing to stderr");
+    printing && text.contains("Broken pipe")
+}
+
 fn run() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         None | Some(Command::Help) => {
             Cli::command().print_long_help()?;
-            println!();
+            writeln!(io::stdout())?;
             Ok(())
         }
         Some(Command::List) => {
             let root = find_root()?;
             let catalog = symcourse::catalog::Catalog::load(&root.join("catalog.yaml"))?;
-            print!("{}", catalog.format_list());
-            println!("Departments: symcourse departments");
-            println!();
+            let mut out = io::stdout().lock();
+            write!(out, "{}", catalog.format_list())?;
+            writeln!(out, "Departments: symcourse departments")?;
+            writeln!(out)?;
             Ok(())
         }
         Some(Command::New(args)) => {
@@ -209,6 +346,7 @@ fn run() -> Result<()> {
                 },
             )
         }
+        Some(Command::Train(args)) => train(args),
         Some(Command::Create(args)) => {
             let CreateCommand::Department(department) = args.command;
             let root = find_root()?;
@@ -236,6 +374,87 @@ fn run() -> Result<()> {
     }
 }
 
+fn train(args: TrainArgs) -> Result<()> {
+    let root = find_root()?;
+    match args.command {
+        TrainCommand::New(args) => {
+            let outdir = match args.outdir {
+                Some(path) => path,
+                None => env::current_dir()?.join(&args.name),
+            };
+            train::new_pack(
+                &root,
+                &NewPack {
+                    name: args.name,
+                    outdir,
+                    title: args.title,
+                    runtime: args.runtime,
+                    preset: args.preset,
+                    github_org: args.github_org,
+                },
+            )
+        }
+        TrainCommand::Add(args) => {
+            let dir = match args.dir {
+                Some(path) => path,
+                None => env::current_dir()?,
+            };
+            train::add_task(
+                &root,
+                &AddTask {
+                    slug: args.slug,
+                    dir,
+                    title: args.title,
+                    check: args.check,
+                    runtime: args.runtime,
+                    solutions: args.solutions,
+                },
+            )
+        }
+        TrainCommand::AddModule(args) => {
+            let dir = match args.dir {
+                Some(path) => path,
+                None => env::current_dir()?,
+            };
+            train::add_module(
+                &root,
+                &train::AddModule {
+                    dir,
+                    title: args.title,
+                    file: args.file,
+                    solutions: args.solutions,
+                },
+            )
+        }
+        TrainCommand::Check(args) => {
+            let dir = match args.dir {
+                Some(path) => path,
+                None => env::current_dir()?,
+            };
+            let report = train::check(&dir, args.slug.as_deref(), args.solutions)?;
+            let mut out = io::stdout().lock();
+            for line in &report.lines {
+                writeln!(out, "{line}")?;
+            }
+            if report.failures.is_empty() {
+                Ok(())
+            } else {
+                Err(Error::Msg(report.failures.join("; ")))
+            }
+        }
+        TrainCommand::Export(args) => {
+            if !args.learner {
+                return Err(Error::Msg("pass --learner to omit solutions/".into()));
+            }
+            let pack = match args.pack {
+                Some(path) => path,
+                None => env::current_dir()?,
+            };
+            train::export_learner(&pack, &args.dest, args.with_solutions)
+        }
+    }
+}
+
 fn department_dest(path: Option<PathBuf>) -> Result<PathBuf> {
     match path {
         Some(path) => Ok(path),
@@ -247,7 +466,10 @@ fn department_dest(path: Option<PathBuf>) -> Result<PathBuf> {
 mod tests {
     use clap::CommandFactory;
 
-    use super::Cli;
+    use super::{
+        Cli,
+        Error,
+    };
 
     #[test]
     fn help_puts_department_commands_in_their_own_section() {
@@ -258,6 +480,7 @@ mod tests {
         let (commands, departments) = text.split_once("Departments:").expect("departments heading");
         assert!(commands.contains("Commands:"), "{text}");
         assert!(commands.contains("\n  new "), "{commands}");
+        assert!(commands.contains("\n  train "), "{commands}");
         assert!(!commands.contains("\n  departments"), "{commands}");
         assert!(!commands.contains("\n  create"), "{commands}");
         assert!(!commands.contains("\n  edit"), "{commands}");
@@ -282,5 +505,18 @@ mod tests {
             departments.contains("\n  delete department   Remove department.yml."),
             "{departments}"
         );
+    }
+
+    #[test]
+    fn closed_pipe_is_a_quiet_success() {
+        let broken = Error::Io(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
+        assert!(super::is_broken_pipe(&broken));
+        let missing = Error::Io(std::io::Error::from(std::io::ErrorKind::NotFound));
+        assert!(!super::is_broken_pipe(&missing));
+        assert!(!super::is_broken_pipe(&Error::Msg("Broken pipe".into())));
+        assert!(super::pipe_closed_message(
+            "failed printing to stdout: Broken pipe (os error 32)"
+        ));
+        assert!(!super::pipe_closed_message("catalog not found: Broken pipe"));
     }
 }

@@ -1,7 +1,7 @@
 // Copyright (c) 2026, Nathaniel T. Berry
 // Licensed under the Apache License, Version 2.0.
 
-//! Menu for one `department.yml`. Arrow keys on a terminal; a line prompt otherwise.
+//! `symcourse departments`. Arrow keys on a terminal; a line prompt otherwise.
 
 use std::{
     env,
