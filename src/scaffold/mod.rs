@@ -1,0 +1,26 @@
+// Copyright (c) 2026, Nathaniel T. Berry
+// Licensed under the Apache License, Version 2.0.
+
+//! Course scaffold. `new` writes a course tree. Department-file commands and the
+//! migration-docs block live beside it. Training packs stay in `crate::train`.
+
+mod course;
+mod department_file;
+mod files;
+mod migration;
+
+pub use course::{
+    NewCourse,
+    scaffold,
+};
+pub use department_file::{
+    create_department,
+    delete_department,
+    edit_department,
+};
+pub(crate) use files::{
+    init_git,
+    install_file,
+    log,
+    materialize,
+};

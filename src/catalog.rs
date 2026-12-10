@@ -59,6 +59,12 @@ struct Preset {
 struct Layer {
     #[serde(default)]
     description: String,
+    /// `new` or `train`. Empty means `new`.
+    #[serde(default)]
+    command: String,
+    /// Empty means every runtime in the catalog.
+    #[serde(default)]
+    runtimes: Vec<String>,
     #[serde(default)]
     dirs: Vec<String>,
     #[serde(default)]
@@ -168,7 +174,7 @@ impl Catalog {
             "Shapes:".to_string(),
         ];
         for (name, spec) in &c.shapes {
-            lines.push(format!("  {name:<12} {}", spec.description));
+            lines.push(format!("  {name:<12} {:<8} {}", shape_command(spec), spec.description));
         }
         lines.push(String::new());
         lines.push("Runtimes:".to_string());
@@ -236,6 +242,74 @@ impl Catalog {
             org = self.file.defaults.org.clone();
         }
         Ok((shape, runtime, org))
+    }
+
+    /// Training packs stay on the `training` shape and org `none`.
+    /// A runtime flag wins over the preset, then the pack default is `none`.
+    pub fn apply_train(&self, preset: Option<&str>, runtime: Option<&str>) -> Result<(String, String)> {
+        let preset_name = blank_to_none(preset);
+        let mut runtime = blank_to_none(runtime).unwrap_or("").to_string();
+        if let Some(preset_name) = preset_name {
+            let spec = self.file.presets.get(preset_name).ok_or_else(|| Error::UnknownId {
+                kind: "preset",
+                ident: preset_name.to_string(),
+                known: known_keys(&self.file.presets),
+            })?;
+            let preset_shape = if spec.shape.is_empty() {
+                self.file.defaults.shape.clone()
+            } else {
+                spec.shape.clone()
+            };
+            let shape_spec = require(&self.file.shapes, "shape", &preset_shape)?;
+            let actual = shape_command(shape_spec);
+            if actual != "train" {
+                return Err(Error::PresetShape {
+                    preset: preset_name.to_string(),
+                    shape: preset_shape,
+                    cli: cli_for(actual),
+                });
+            }
+            if runtime.is_empty() && !spec.runtime.is_empty() {
+                runtime = spec.runtime.clone();
+            }
+            if !spec.org.is_empty() && spec.org != "none" {
+                return Err(Error::TrainPresetOrg {
+                    preset: preset_name.to_string(),
+                    org: spec.org.clone(),
+                });
+            }
+        }
+        if runtime.is_empty() {
+            runtime = "none".to_string();
+        }
+        self.ensure_shape_command("training", "train")?;
+        self.ensure_runtime("training", &runtime)?;
+        Ok(("training".to_string(), runtime))
+    }
+
+    pub fn ensure_shape_command(&self, shape: &str, command: &str) -> Result<()> {
+        let spec = require(&self.file.shapes, "shape", shape)?;
+        let actual = shape_command(spec);
+        if actual != command {
+            return Err(Error::ShapeCommand {
+                shape: shape.to_string(),
+                cli: cli_for(actual),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn ensure_runtime(&self, shape: &str, runtime: &str) -> Result<()> {
+        let spec = require(&self.file.shapes, "shape", shape)?;
+        require(&self.file.runtimes, "runtime", runtime)?;
+        if spec.runtimes.is_empty() || spec.runtimes.iter().any(|name| name == runtime) {
+            return Ok(());
+        }
+        Err(Error::RuntimeNotAllowed {
+            runtime: runtime.to_string(),
+            shape: shape.to_string(),
+            allowed: spec.runtimes.join(", "),
+        })
     }
 
     pub fn resolve(&self, req: Resolve<'_>) -> Result<Resolved> {
@@ -327,6 +401,22 @@ pub fn fill_repo_urls(vars: &mut BTreeMap<String, String>, course_name: &str) {
         "GITHUB_REPOSITORY_DEFAULT".to_string(),
         format!("{ghorg}/{course_name}"),
     );
+}
+
+fn shape_command(spec: &Layer) -> &str {
+    if spec.command.is_empty() {
+        "new"
+    } else {
+        spec.command.as_str()
+    }
+}
+
+fn cli_for(command: &str) -> String {
+    match command {
+        "train" => "symcourse train new".to_string(),
+        "new" => "symcourse new".to_string(),
+        other => format!("symcourse {other}"),
+    }
 }
 
 fn blank_to_none(value: Option<&str>) -> Option<&str> {
@@ -490,6 +580,43 @@ mod tests {
         );
         assert_eq!(resolved.vars["PAGES_URL"], "https://example-edu.github.io/bio-lms/");
         assert!(resolved.items.iter().any(|i| i.dest == "site/index.html"));
+    }
+
+    #[test]
+    fn writing_preset_is_train_and_course_preset_is_rejected() {
+        let cat = repo_catalog();
+        let (shape, runtime) = cat.apply_train(Some("writing"), None).unwrap();
+        assert_eq!(shape, "training");
+        assert_eq!(runtime, "none");
+        let err = cat.apply_train(Some("msia"), None).unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("preset 'msia'"), "{msg}");
+        assert!(msg.contains("symcourse new"), "{msg}");
+        let err = cat.apply_train(None, Some("uv")).unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("runtime 'uv'"), "{msg}");
+        assert!(msg.contains("training"), "{msg}");
+    }
+
+    #[test]
+    fn shape_without_a_runtime_list_allows_uv() {
+        let cat = Catalog::parse(
+            r#"
+kit: {name: t}
+defaults: {shape: course, runtime: none, org: none, lms: LMS}
+shapes:
+  course:
+    description: c
+runtimes:
+  none: {description: n}
+  uv: {description: u}
+orgs:
+  none: {description: o}
+"#,
+        )
+        .unwrap();
+        cat.ensure_runtime("course", "uv").unwrap();
+        cat.ensure_shape_command("course", "new").unwrap();
     }
 
     #[test]

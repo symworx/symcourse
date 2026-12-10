@@ -1,7 +1,8 @@
 # symcourse
 
-Scaffold a **course repository**: layout, runtime, and identity. Agent
-packs come from [symworx/symkit](https://github.com/symworx/symkit).
+Scaffold a **course repository**: layout, runtime, and identity. `symcourse train`
+scaffolds a **training pack**: a brief, a workspace, and a check for each task.
+Agent packs come from [symworx/symkit](https://github.com/symworx/symkit).
 
 The default is **course- and university-agnostic**. UNCG MSIA / IAN is an
 optional overlay (`--preset msia`), not the product.
@@ -64,6 +65,35 @@ cargo install --locked symcourse
 `--course-number` and `--course-title` are required (`--code` and `--title`
 are aliases). Existing files are skipped.
 
+## Training packs
+
+`symcourse train` does not read a department file and does not install agents.
+The default runtime is `none`, so a writing task and a later code task can share
+one pack. This slice writes rubric checks. A command check in `check.yaml` still
+runs. `symcourse new` rejects shape `training` and preset `writing`.
+
+```bash
+./cli/symcourse train new abstract-workshop \
+  --title "Abstract workshop" \
+  --preset writing
+
+./cli/symcourse train add revise-abstract \
+  --title "Revise the abstract"
+
+./cli/symcourse train check
+./cli/symcourse train export --learner ../abstract-workshop-learner
+```
+
+`train new` writes `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.gitignore`,
+`training.yaml`, and `trainings/README.md`, then `git init -b worx`.
+`train add` writes `trainings/<slug>/` with `brief.md`, `workspace/response.md`,
+`check.yaml`, `check/rubric.md`, and `author/notes.md`. Existing files are left
+alone. `train add` can also run inside a course tree. It adds `trainings/` and
+`training.yaml` and does not rewrite course files.
+
+`author/` is for facilitator notes and samples. `export --learner` copies the
+pack and skips every `author/` directory and `.git`.
+
 If `symkit` is on `PATH`, `new` then runs:
 
 ```bash
@@ -88,8 +118,8 @@ org ids in the scaffolder.
 
 | Flag | Default | Meaning |
 |:--|:--|:--|
-| `--shape` | `course` | Folder spine: assignments, lectures, docs, data |
-| `--runtime` | `none` | `none` or `uv` (Containerfile, pyproject, devcontainer) |
+| `--shape` | `course` | Folder spine: assignments, lectures, docs, data. `training` is `symcourse train` |
+| `--runtime` | `none` | Course: `none` or `uv`. Training: `none` |
 | `--org` | `none` | Identity overlay. `msia` = Canvas, uncg-msia remotes, org release |
 | `--preset` | (none) | Named combo; `msia` = course + uv + msia. Other flags override |
 | `--lms` | `the course LMS` | Substituted as `__LMS__` (org `msia` sets Canvas unless overridden) |

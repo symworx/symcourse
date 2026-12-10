@@ -8,7 +8,7 @@ edition = "2024"
 rust-version = "1.85"
 authors = ["Nathaniel T. Berry"]
 license = "Apache-2.0"
-description = "Scaffold a course repository: layout, runtime, and identity"
+description = "Scaffold a course repository or a training pack"
 repository = "https://github.com/symworx/symcourse"
 readme = "README.md"
 

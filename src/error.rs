@@ -25,10 +25,26 @@ pub enum Error {
     },
     #[error("invalid course-name: {0}")]
     InvalidCourseName(String),
+    #[error("invalid name: {0}")]
+    InvalidName(String),
     #[error("--course-number (or --code) is required")]
     MissingCourseNumber,
     #[error("--course-title (or --title) is required")]
     MissingCourseTitle,
+    #[error("--title is required")]
+    MissingPackTitle,
+    #[error("shape '{shape}' is created with `{cli}`")]
+    ShapeCommand { shape: String, cli: String },
+    #[error("preset '{preset}' uses shape '{shape}', created with `{cli}`")]
+    PresetShape { preset: String, shape: String, cli: String },
+    #[error("preset '{preset}' sets org '{org}'; a training pack stays org none")]
+    TrainPresetOrg { preset: String, org: String },
+    #[error("runtime '{runtime}' is not used by shape '{shape}' (allowed: {allowed})")]
+    RuntimeNotAllowed {
+        runtime: String,
+        shape: String,
+        allowed: String,
+    },
     #[error("refusing to write inside the symcourse checkout: {0}")]
     KitRoot(PathBuf),
     #[error("missing template: {0}")]

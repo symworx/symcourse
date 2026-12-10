@@ -19,6 +19,9 @@ trap 'rm -rf "$TMP"' EXIT
 "$CLI" list | grep -q 'shape    course' || fail "list defaults"
 "$CLI" list | grep -q 'preset' || true
 "$CLI" list | grep -q 'msia' || fail "list msia"
+"$CLI" list | grep -q 'training' || fail "list training shape"
+"$CLI" list | grep -q 'writing' || fail "list writing preset"
+"$CLI" help | grep -q 'train' || fail "help train"
 "$CLI" list | grep -q 'Departments: symcourse departments' || fail "list departments"
 "$CLI" help | grep -q 'create department' || fail "help create department"
 "$CLI" help | grep -q 'edit department' || fail "help edit department"
@@ -56,6 +59,20 @@ fi
 
 if "$CLI" new smoke-bad "$TMP/bad" >/dev/null 2>&1; then
   fail "new without --course-number/--course-title must fail"
+fi
+if "$CLI" new shape-train "$TMP/shape-train" \
+  --course-number "TR 1" \
+  --course-title "Nope" \
+  --shape training \
+  --no-agents >/dev/null 2>&1; then
+  fail "new must reject the training shape"
+fi
+if "$CLI" new preset-writing "$TMP/preset-writing" \
+  --course-number "TR 1" \
+  --course-title "Nope" \
+  --preset writing \
+  --no-agents >/dev/null 2>&1; then
+  fail "new must reject the writing preset"
 fi
 if "$CLI" new smoke-bad "$TMP/bad" --course-number X --course-title Y --shape nope >/dev/null 2>&1; then
   fail "unknown --shape must fail"
@@ -206,5 +223,66 @@ if command -v symkit >/dev/null 2>&1; then
 else
   printf 'note: symkit not on PATH; skipped nested-install checks\n'
 fi
+
+# training pack: rubric task, no course spine, learner export omits author/
+if "$CLI" train new no-title "$TMP/no-title" >/dev/null 2>&1; then
+  fail "train new without --title must fail"
+fi
+if "$CLI" train new msia-pack "$TMP/msia-pack" --title "Nope" --preset msia >/dev/null 2>&1; then
+  fail "train new must reject the msia preset"
+fi
+if "$CLI" train new uv-pack "$TMP/uv-pack" --title "Nope" --runtime uv >/dev/null 2>&1; then
+  fail "train new must reject runtime uv"
+fi
+if "$CLI" train new --help | grep -q 'course-number'; then
+  fail "train new must not take a course number"
+fi
+
+T_TR="$TMP/abstract-workshop"
+"$CLI" train new abstract-workshop "$T_TR" \
+  --title "Abstract workshop" \
+  --preset writing \
+  --github-org example-edu
+[[ -f "$T_TR/README.md" ]] || fail "train README"
+[[ -f "$T_TR/training.yaml" ]] || fail "training.yaml"
+[[ -f "$T_TR/trainings/README.md" ]] || fail "trainings readme"
+[[ -d "$T_TR/.git" ]] || fail "train git init"
+git -C "$T_TR" branch --show-current | grep -qx worx || fail "train default branch worx"
+grep -q "Abstract workshop" "$T_TR/README.md" || fail "pack title"
+grep -q "github.com/example-edu/abstract-workshop" "$T_TR/README.md" || fail "train github-org"
+[[ ! -e "$T_TR/assignments" ]] || fail "train new must not write assignments"
+[[ ! -e "$T_TR/migration-docs" ]] || fail "train new must not write migration-docs"
+[[ ! -e "$T_TR/Containerfile" ]] || fail "train new runtime none"
+[[ ! -e "$T_TR/pyproject.toml" ]] || fail "train new must not write pyproject.toml"
+if grep -q 'migration-docs' "$T_TR/.gitignore"; then
+  fail "train gitignore must not mention migration-docs"
+fi
+
+"$CLI" train add revise-abstract "$T_TR" --title "Revise the abstract"
+[[ -f "$T_TR/trainings/revise-abstract/brief.md" ]] || fail "brief"
+[[ -f "$T_TR/trainings/revise-abstract/workspace/response.md" ]] || fail "workspace"
+[[ -f "$T_TR/trainings/revise-abstract/check.yaml" ]] || fail "check.yaml"
+[[ -f "$T_TR/trainings/revise-abstract/check/rubric.md" ]] || fail "rubric"
+[[ -f "$T_TR/trainings/revise-abstract/author/notes.md" ]] || fail "author notes"
+grep -q 'Revise the abstract' "$T_TR/trainings/revise-abstract/brief.md" || fail "task title"
+grep -q 'slug: revise-abstract' "$T_TR/training.yaml" || fail "task recorded"
+"$CLI" train check revise-abstract --dir "$T_TR" | grep -q 'needs a person' || fail "rubric check"
+
+EXP="$TMP/abstract-workshop-learner"
+"$CLI" train export "$EXP" --learner --pack "$T_TR"
+[[ -f "$EXP/trainings/revise-abstract/brief.md" ]] || fail "export brief"
+[[ -f "$EXP/trainings/revise-abstract/check/rubric.md" ]] || fail "export rubric"
+[[ ! -e "$EXP/trainings/revise-abstract/author" ]] || fail "export must omit author"
+[[ ! -e "$EXP/.git" ]] || fail "export must omit .git"
+if grep -q 'Facilitator notes' "$EXP/trainings/revise-abstract/brief.md"; then
+  fail "export brief must not contain author notes"
+fi
+
+# a task can sit beside course files
+"$CLI" train add critique "$T1" --title "Critique the brief"
+[[ -f "$T1/trainings/critique/brief.md" ]] || fail "task inside a course"
+[[ -f "$T1/assignments/README.md" ]] || fail "course files stay"
+[[ -f "$T1/training.yaml" ]] || fail "course training.yaml"
+grep -q 'keep-me' "$T1/README.md" || fail "train add must not rewrite the course README"
 
 printf 'OK\n'

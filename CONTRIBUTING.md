@@ -31,7 +31,7 @@ AI-assisted contributions are fine. You remain responsible for the result: expla
 
 `symcourse` scaffolds course shape (layout, runtime, identity overlays). Agent packs, adapters, and `docs/slos.md` come from the org agent-harness installer (`symkit`). Do not pass `--scaffold` to `symkit` on a tree this tool created.
 
-`catalog.yaml` lists shapes, runtimes, orgs, and presets. Add a new org by dropping identity templates under `templates/orgs/<id>/` and registering them in the catalog. Do not hardcode new ids in the scaffolder (`src/`).
+`catalog.yaml` lists shapes, runtimes, orgs, and presets. Add a new org by dropping identity templates under `templates/orgs/<id>/` and registering them in the catalog. A shape sets `command: new` or `command: train`. `symcourse new` rejects a train shape. Do not hardcode new ids in the scaffolder (`src/`).
 
 ```bash
 ./cli/symcourse list
