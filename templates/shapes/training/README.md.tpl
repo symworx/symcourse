@@ -19,14 +19,14 @@ Add the next module with `symcourse train add-module --title "..." --file greet.
 `--solutions` writes an empty `solutions/greet.py`. The learner creates the working file.
 `symcourse train add <slug>` still writes a rubric task with `workspace/response.md`.
 
-`author/` holds facilitator notes. `solutions/` holds the sample answer when you wrote one. Share a learner copy with:
+`solutions/` holds the sample answer when you wrote one. Share a learner copy with:
 
 ```bash
 symcourse train export --learner <dir>
 symcourse train export --learner <dir> --with-solutions
 ```
 
-The first copy omits every `author/` directory and every `solutions/` directory. The second keeps `solutions/` and still omits `author/`.
+The first copy omits every `solutions/` directory. The second keeps `solutions/`.
 
 ## Repository map
 
@@ -37,7 +37,6 @@ The first copy omits every `author/` directory and every `solutions/` directory.
 | `trainings/<slug>/workspace/` | Tracked `instructions.md`. The learner creates the working file. That file is gitignored |
 | `trainings/<slug>/check.yaml` | How done is decided |
 | `trainings/<slug>/solutions/` | Optional sample. Kept only with `--with-solutions` |
-| `trainings/<slug>/author/` | Facilitator notes. Omitted from a learner export |
 
 ## Modules
 

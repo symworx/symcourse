@@ -9,7 +9,6 @@ Each directory is one task.
 | `check.yaml` | How done is decided |
 | `check/rubric.md` | Criteria, when the check is a rubric |
 | `solutions/` | Optional sample, in the same shape as `workspace/`. Omitted unless export uses `--with-solutions` |
-| `author/` | Facilitator notes. Omitted from `symcourse train export --learner` |
 
 Add a task from the pack root:
 

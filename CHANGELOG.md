@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `symcourse train` scaffolds a training pack. `train new` writes the pack (default runtime `none`). `train add` writes a rubric task under `trainings/<slug>/`. `--solutions` also writes `solutions/response.md`. `train add-module` writes the next `trainings/module-NN/` with tracked `instructions.md` and leaves the learner file untracked. `--file` names that file. `--solutions` writes an empty `solutions/<file>`. The workspace gitignore block is rebuilt from each `workspace/.gitkeep`. `train check` lists rubric tasks and runs command checks. A `work:` field prints `create workspace/<file>` when that file is missing and does not run the command. `train check --solutions` overlays `solutions/` onto a copy of the workspace. `train export --learner` copies the pack and omits `author/` and `solutions/`. `--with-solutions` keeps `solutions/`. Shape `training` and preset `writing` are rejected by `symcourse new`.
+- `symcourse train` scaffolds a training pack. `train new` writes the pack (default runtime `none`). `train add` writes a rubric task under `trainings/<slug>/`. `--solutions` also writes `solutions/response.md`. `train add-module` writes the next `trainings/module-NN/` with tracked `instructions.md` and leaves the learner file untracked. `--file` names that file. `--solutions` writes an empty `solutions/<file>`. The workspace gitignore block is rebuilt from each `workspace/.gitkeep`. `train check` lists rubric tasks and runs command checks. A `work:` field prints `create workspace/<file>` when that file is missing and does not run the command. `train check --solutions` overlays `solutions/` onto a copy of the workspace. `train export --learner` copies the pack and omits `solutions/`. `--with-solutions` keeps `solutions/`. Shape `training` and preset `writing` are rejected by `symcourse new`.
+
+### Changed
+
+- A training task no longer includes `author/`. The module task text is `workspace/instructions.md`. `export --learner` still skips a leftover `author/` directory.
 
 ### Fixed
 

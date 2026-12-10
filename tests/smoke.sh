@@ -224,7 +224,7 @@ else
   printf 'note: symkit not on PATH; skipped nested-install checks\n'
 fi
 
-# training pack: rubric task, no course spine, learner export omits author/
+# training pack: rubric task, no course spine, learner export omits solutions/
 if "$CLI" train new no-title "$TMP/no-title" >/dev/null 2>&1; then
   fail "train new without --title must fail"
 fi
@@ -263,7 +263,7 @@ fi
 [[ -f "$T_TR/trainings/revise-abstract/workspace/response.md" ]] || fail "workspace"
 [[ -f "$T_TR/trainings/revise-abstract/check.yaml" ]] || fail "check.yaml"
 [[ -f "$T_TR/trainings/revise-abstract/check/rubric.md" ]] || fail "rubric"
-[[ -f "$T_TR/trainings/revise-abstract/author/notes.md" ]] || fail "author notes"
+[[ ! -e "$T_TR/trainings/revise-abstract/author" ]] || fail "train add must not write author"
 grep -q 'Revise the abstract' "$T_TR/trainings/revise-abstract/brief.md" || fail "task title"
 grep -q 'slug: revise-abstract' "$T_TR/training.yaml" || fail "task recorded"
 "$CLI" train check revise-abstract --dir "$T_TR" | grep -q 'needs a person' || fail "rubric check"
@@ -292,6 +292,7 @@ fi
 
 "$CLI" train add-module "$T_TR" --title "Greet by name" --file greet.py
 [[ -f "$T_TR/trainings/module-01/workspace/instructions.md" ]] || fail "module instructions"
+[[ ! -e "$T_TR/trainings/module-01/author" ]] || fail "module must not write author"
 [[ -f "$T_TR/trainings/module-01/workspace/.gitkeep" ]] || fail "module gitkeep"
 [[ ! -e "$T_TR/trainings/module-01/workspace/greet.py" ]] || fail "module must not write the work file"
 grep -q 'slug: module-01' "$T_TR/training.yaml" || fail "module recorded"

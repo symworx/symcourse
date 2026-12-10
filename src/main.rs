@@ -140,7 +140,7 @@ enum TrainCommand {
     AddModule(TrainAddModuleArgs),
     /// List rubric tasks and run command checks
     Check(TrainCheckArgs),
-    /// Copy a pack without author/. solutions/ is omitted unless --with-solutions
+    /// Copy a pack for a learner. solutions/ is omitted unless --with-solutions
     Export(TrainExportArgs),
 }
 
@@ -218,7 +218,7 @@ struct TrainExportArgs {
     /// Pack directory (default: working directory)
     #[arg(long)]
     pack: Option<PathBuf>,
-    /// Omit every author/ directory, and solutions/ unless --with-solutions
+    /// Omit solutions/ unless --with-solutions
     #[arg(long, required = true)]
     learner: bool,
     /// Keep solutions/ in the learner copy
@@ -444,7 +444,7 @@ fn train(args: TrainArgs) -> Result<()> {
         }
         TrainCommand::Export(args) => {
             if !args.learner {
-                return Err(Error::Msg("pass --learner to omit author/".into()));
+                return Err(Error::Msg("pass --learner to omit solutions/".into()));
             }
             let pack = match args.pack {
                 Some(path) => path,

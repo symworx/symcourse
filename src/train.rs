@@ -48,7 +48,6 @@ const TASK_FILES: &[(&str, &str)] = &[
     ),
     ("shapes/training/task/check.yaml.tpl", "check.yaml"),
     ("shapes/training/task/check/rubric.md.tpl", "check/rubric.md"),
-    ("shapes/training/task/author/notes.md.tpl", "author/notes.md"),
 ];
 
 pub struct NewPack {
@@ -325,10 +324,6 @@ pub fn add_module(root: &Path, req: &AddModule) -> Result<()> {
             "shapes/training/module/check/rubric.md.tpl",
             format!("trainings/{slug}/check/rubric.md"),
         ),
-        (
-            "shapes/training/module/author/notes.md.tpl",
-            format!("trainings/{slug}/author/notes.md"),
-        ),
     ];
     for (src, dest) in &module_files {
         install_file(&template_dir, &req.dir, src, dest, &vars, &mut created, &mut skipped)?;
@@ -454,7 +449,6 @@ pub fn export_learner(pack: &Path, dest: &Path, with_solutions: bool) -> Result<
     }
     copy_learner(pack, dest, with_solutions)?;
     log(&format!("exported: {}", dest.display()));
-    log("omitted: author/");
     if with_solutions {
         log("kept: solutions/");
     } else {
@@ -1108,15 +1102,14 @@ mod tests {
         assert!(brief.contains("Revise the abstract"), "{brief}");
         assert!(out.join("trainings/revise-abstract/workspace/response.md").is_file());
         assert!(out.join("trainings/revise-abstract/check/rubric.md").is_file());
-        assert!(out.join("trainings/revise-abstract/author/notes.md").is_file());
+        assert!(!out.join("trainings/revise-abstract/author").exists());
         let yaml = fs::read_to_string(out.join("training.yaml")).unwrap();
         assert_eq!(yaml.matches("slug:").count(), 1, "{yaml}");
 
-        let notes = fs::read_to_string(out.join("trainings/revise-abstract/author/notes.md")).unwrap();
         add_task(&kit(), &add).unwrap();
         assert_eq!(
-            fs::read_to_string(out.join("trainings/revise-abstract/author/notes.md")).unwrap(),
-            notes
+            fs::read_to_string(out.join("trainings/revise-abstract/brief.md")).unwrap(),
+            brief
         );
         let yaml = fs::read_to_string(out.join("training.yaml")).unwrap();
         assert_eq!(yaml.matches("slug:").count(), 1, "{yaml}");
@@ -1130,6 +1123,8 @@ mod tests {
             report.lines
         );
 
+        fs::create_dir_all(out.join("trainings/revise-abstract/author")).unwrap();
+        fs::write(out.join("trainings/revise-abstract/author/notes.md"), "private\n").unwrap();
         let exported = tmp.path().join("learner");
         export_learner(&out, &exported, false).unwrap();
         assert!(exported.join("trainings/revise-abstract/brief.md").is_file());

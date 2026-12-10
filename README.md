@@ -99,22 +99,23 @@ runs. `symcourse new` rejects shape `training` and preset `writing`.
 `training.yaml`, and `trainings/README.md`, then `git init -b worx`.
 `train add-module` writes the next `trainings/module-NN/` with `brief.md`,
 `workspace/instructions.md`, `workspace/.gitkeep`, a rubric `check.yaml` that
-names `--file`, `check/rubric.md`, and `author/notes.md`. It does not write the
+names `--file` and `check/rubric.md`. It does not write the
 working file. `--solutions` writes an empty `solutions/<file>`. The module title
 is recorded in `training.yaml` and in the root `README.md` table. The workspace
 gitignore block is rewritten from every `workspace/.gitkeep`. List another
 tracked file there and run `symcourse train new` again.
 
 `train add` still writes `trainings/<slug>/` with `brief.md`,
-`workspace/response.md`, `check.yaml`, `check/rubric.md`, and `author/notes.md`.
+`workspace/response.md`, `check.yaml`, and `check/rubric.md`.
 `--solutions` also writes `solutions/response.md`. Existing files are left alone.
 `train add` can also run inside a course tree. It adds `trainings/` and
 `training.yaml` and does not rewrite course files. `train add-module` skips a
 README that is not a training pack.
 
 `solutions/` is optional and holds the sample in the same shape as the files the
-learner edits. `author/` is facilitator notes. `export --learner` copies the pack
-and skips every `author/` directory, every `solutions/` directory, and `.git`.
+learner edits. The task text for a module is `workspace/instructions.md`.
+`export --learner` copies the pack and skips every `solutions/` directory and `.git`.
+A leftover `author/` directory is skipped too.
 `--with-solutions` keeps `solutions/`. `train check --solutions` lays `solutions/`
 onto a copy of the workspace and runs command checks there. When `check.yaml`
 sets `work:`, a missing learner file prints `create workspace/<file>` and the
