@@ -62,6 +62,7 @@ pub struct AddTask {
     pub title: Option<String>,
     pub check: String,
     pub runtime: Option<String>,
+    pub solutions: bool,
 }
 
 #[derive(Debug)]
@@ -209,6 +210,18 @@ pub fn add_task(root: &Path, req: &AddTask) -> Result<()> {
         let dest = format!("trainings/{}/{rel}", req.slug);
         install_file(&template_dir, &req.dir, src, &dest, &vars, &mut created, &mut skipped)?;
     }
+    if req.solutions {
+        let dest = format!("trainings/{}/solutions/response.md", req.slug);
+        install_file(
+            &template_dir,
+            &req.dir,
+            "shapes/training/task/solutions/response.md.tpl",
+            &dest,
+            &vars,
+            &mut created,
+            &mut skipped,
+        )?;
+    }
 
     let path = req.dir.join("training.yaml");
     let mut file = if path.is_file() {
@@ -240,7 +253,7 @@ pub fn add_task(root: &Path, req: &AddTask) -> Result<()> {
     Ok(())
 }
 
-pub fn check(dir: &Path, slug: Option<&str>) -> Result<CheckReport> {
+pub fn check(dir: &Path, slug: Option<&str>, solutions: bool) -> Result<CheckReport> {
     if is_root(dir) {
         return Err(Error::Msg(
             "this directory is the symcourse checkout; pass a training pack".into(),
@@ -273,7 +286,8 @@ pub fn check(dir: &Path, slug: Option<&str>) -> Result<CheckReport> {
         return Ok(CheckReport { lines, failures });
     }
     for task in tasks {
-        match run_task(dir, task)? {
+        let outcome = if solutions { run_solutions(dir, task)? } else { run_task(dir, task)? };
+        match outcome {
             TaskOutcome::Line(line) => lines.push(line),
             TaskOutcome::Failed(line) => failures.push(line),
         }
@@ -281,7 +295,7 @@ pub fn check(dir: &Path, slug: Option<&str>) -> Result<CheckReport> {
     Ok(CheckReport { lines, failures })
 }
 
-pub fn export_learner(pack: &Path, dest: &Path) -> Result<()> {
+pub fn export_learner(pack: &Path, dest: &Path, with_solutions: bool) -> Result<()> {
     if is_root(pack) {
         return Err(Error::Msg(
             "refusing to export the symcourse checkout; pass a training pack".into(),
@@ -301,31 +315,68 @@ pub fn export_learner(pack: &Path, dest: &Path) -> Result<()> {
             fs::create_dir_all(parent)?;
         }
     }
-    copy_learner(pack, dest)?;
+    copy_learner(pack, dest, with_solutions)?;
     log(&format!("exported: {}", dest.display()));
     log("omitted: author/");
+    if with_solutions {
+        log("kept: solutions/");
+    } else {
+        log("omitted: solutions/");
+    }
     Ok(())
+}
+
+fn run_solutions(dir: &Path, task: &TrainingTask) -> Result<TaskOutcome> {
+    let task_dir = dir.join("trainings").join(&task.slug);
+    let solutions = task_dir.join("solutions");
+    if !solutions.is_dir() {
+        return Ok(TaskOutcome::Line(format!("{}: no solutions", task.slug)));
+    }
+    let spec = load_check(&task_dir, &task.slug)?;
+    match spec.kind.as_str() {
+        "rubric" => {
+            require_rubric(&task_dir, &task.slug, &spec)?;
+            Ok(TaskOutcome::Line(format!(
+                "{}: solution needs a person (solutions/)",
+                task.slug
+            )))
+        }
+        "command" => run_overlaid_command(&task_dir, &solutions, &task.slug, &spec),
+        other => Err(Error::UnknownId {
+            kind: "check",
+            ident: other.to_string(),
+            known: "rubric, command".to_string(),
+        }),
+    }
+}
+
+fn run_overlaid_command(task_dir: &Path, solutions: &Path, slug: &str, spec: &CheckFile) -> Result<TaskOutcome> {
+    if spec.run.trim().is_empty() {
+        return Err(Error::Msg(format!("{slug}: command check has an empty run")));
+    }
+    let cwd_rel = if spec.cwd.is_empty() { "workspace" } else { spec.cwd.as_str() };
+    let cwd = under_task(task_dir, cwd_rel)?;
+    if !cwd.is_dir() {
+        return Err(Error::Msg(format!("{slug}: check cwd not found: {cwd_rel}")));
+    }
+    let scratch = Scratch::new(slug)?;
+    let staged = scratch.path.join("cwd");
+    copy_tree(&cwd, &staged)?;
+    copy_tree(solutions, &staged)?;
+    let status = Command::new("sh").arg("-c").arg(&spec.run).current_dir(&staged).status()?;
+    if status.success() {
+        Ok(TaskOutcome::Line(format!("{slug}: solutions ok")))
+    } else {
+        Ok(TaskOutcome::Failed(format!("{slug}: solutions check failed ({status})")))
+    }
 }
 
 fn run_task(dir: &Path, task: &TrainingTask) -> Result<TaskOutcome> {
     let task_dir = dir.join("trainings").join(&task.slug);
-    let check_path = task_dir.join("check.yaml");
-    if !check_path.is_file() {
-        return Err(Error::Msg(format!("{}: check.yaml not found", task.slug)));
-    }
-    let spec: CheckFile = serde_yaml::from_str(&fs::read_to_string(&check_path)?)?;
+    let spec = load_check(&task_dir, &task.slug)?;
     match spec.kind.as_str() {
         "rubric" => {
-            if spec.file.is_empty() {
-                return Err(Error::Msg(format!("{}: rubric check needs file", task.slug)));
-            }
-            let rubric = under_task(&task_dir, &spec.file)?;
-            if !rubric.is_file() {
-                return Err(Error::Msg(format!(
-                    "{}: rubric file not found: {}",
-                    task.slug, spec.file
-                )));
-            }
+            require_rubric(&task_dir, &task.slug, &spec)?;
             Ok(TaskOutcome::Line(format!(
                 "{}: needs a person ({})",
                 task.slug, spec.file
@@ -357,6 +408,70 @@ fn run_task(dir: &Path, task: &TrainingTask) -> Result<TaskOutcome> {
             known: "rubric, command".to_string(),
         }),
     }
+}
+
+fn load_check(task_dir: &Path, slug: &str) -> Result<CheckFile> {
+    let check_path = task_dir.join("check.yaml");
+    if !check_path.is_file() {
+        return Err(Error::Msg(format!("{slug}: check.yaml not found")));
+    }
+    Ok(serde_yaml::from_str(&fs::read_to_string(&check_path)?)?)
+}
+
+fn require_rubric(task_dir: &Path, slug: &str, spec: &CheckFile) -> Result<()> {
+    if spec.file.is_empty() {
+        return Err(Error::Msg(format!("{slug}: rubric check needs file")));
+    }
+    let rubric = under_task(task_dir, &spec.file)?;
+    if !rubric.is_file() {
+        return Err(Error::Msg(format!("{slug}: rubric file not found: {}", spec.file)));
+    }
+    Ok(())
+}
+
+struct Scratch {
+    path: PathBuf,
+}
+
+impl Scratch {
+    fn new(slug: &str) -> Result<Self> {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let path = std::env::temp_dir().join(format!("symcourse-train-{slug}-{nanos}"));
+        fs::create_dir_all(&path)?;
+        Ok(Self { path })
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn copy_tree(src: &Path, dest: &Path) -> Result<()> {
+    fs::create_dir_all(dest)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == ".git" {
+            continue;
+        }
+        let path = entry.path();
+        let meta = fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() {
+            return Err(Error::Msg(format!("refusing to copy symlink: {}", path.display())));
+        }
+        let target = dest.join(name);
+        if meta.is_dir() {
+            copy_tree(&path, &target)?;
+        } else if meta.is_file() {
+            fs::copy(&path, &target)?;
+        }
+    }
+    Ok(())
 }
 
 fn under_task(task_dir: &Path, rel: &str) -> Result<PathBuf> {
@@ -392,13 +507,13 @@ fn destination_inside(pack: &Path, dest: &Path) -> Result<bool> {
     Ok(full.starts_with(&pack))
 }
 
-fn copy_learner(src: &Path, dest: &Path) -> Result<()> {
+fn copy_learner(src: &Path, dest: &Path, with_solutions: bool) -> Result<()> {
     fs::create_dir_all(dest)?;
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let name = entry.file_name();
         let label = name.to_string_lossy();
-        if label == "author" || label == ".git" {
+        if label == "author" || label == ".git" || (label == "solutions" && !with_solutions) {
             continue;
         }
         let path = entry.path();
@@ -408,7 +523,7 @@ fn copy_learner(src: &Path, dest: &Path) -> Result<()> {
         }
         let target = dest.join(&name);
         if meta.is_dir() {
-            copy_learner(&path, &target)?;
+            copy_learner(&path, &target, with_solutions)?;
         } else if meta.is_file() {
             fs::copy(&path, &target)?;
         }
@@ -542,6 +657,7 @@ mod tests {
             title: Some("Revise the abstract".to_string()),
             check: "rubric".to_string(),
             runtime: None,
+            solutions: false,
         };
         add_task(&kit(), &add).unwrap();
         let brief = fs::read_to_string(out.join("trainings/revise-abstract/brief.md")).unwrap();
@@ -561,7 +677,8 @@ mod tests {
         let yaml = fs::read_to_string(out.join("training.yaml")).unwrap();
         assert_eq!(yaml.matches("slug:").count(), 1, "{yaml}");
 
-        let report = check(&out, Some("revise-abstract")).unwrap();
+        assert!(!out.join("trainings/revise-abstract/solutions").exists());
+        let report = check(&out, Some("revise-abstract"), false).unwrap();
         assert!(report.failures.is_empty(), "{:?}", report.failures);
         assert!(
             report.lines.iter().any(|line| line.contains("needs a person")),
@@ -570,7 +687,7 @@ mod tests {
         );
 
         let exported = tmp.path().join("learner");
-        export_learner(&out, &exported).unwrap();
+        export_learner(&out, &exported, false).unwrap();
         assert!(exported.join("trainings/revise-abstract/brief.md").is_file());
         assert!(!exported.join("trainings/revise-abstract/author").exists());
         assert!(!exported.join(".git").exists());
@@ -585,6 +702,7 @@ mod tests {
                 title: None,
                 check: "rubric".to_string(),
                 runtime: None,
+                solutions: false,
             },
         )
         .unwrap_err();
@@ -598,6 +716,7 @@ mod tests {
                 title: None,
                 check: "command".to_string(),
                 runtime: None,
+                solutions: false,
             },
         )
         .unwrap_err();
@@ -637,6 +756,7 @@ mod tests {
                 title: Some("Critique the brief".to_string()),
                 check: "rubric".to_string(),
                 runtime: None,
+                solutions: false,
             },
         )
         .unwrap();
@@ -669,12 +789,121 @@ mod tests {
             "name: drill\ntitle: Drill\nruntime: none\ntasks:\n  - slug: pass\n    title: Pass\n    check: command\n  - slug: fail\n    title: Fail\n    check: command\n",
         )
         .unwrap();
-        let report = check(&pack, None).unwrap();
+        let report = check(&pack, None, false).unwrap();
         assert!(report.lines.iter().any(|line| line == "pass: ok"), "{:?}", report.lines);
         assert!(
             report.failures.iter().any(|line| line.contains("fail: check failed")),
             "{:?}",
             report.failures
+        );
+    }
+
+    #[test]
+    fn add_solutions_writes_the_sample_and_a_rerun_leaves_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out = tmp.path().join("abstract-workshop");
+        new_pack(&kit(), &pack_req(out.clone(), "abstract-workshop")).unwrap();
+        add_task(
+            &kit(),
+            &AddTask {
+                slug: "say-why".to_string(),
+                dir: out.clone(),
+                title: Some("Say why it compiles".to_string()),
+                check: "rubric".to_string(),
+                runtime: None,
+                solutions: true,
+            },
+        )
+        .unwrap();
+        let sample = out.join("trainings/say-why/solutions/response.md");
+        let text = fs::read_to_string(&sample).unwrap();
+        assert!(text.contains("Say why it compiles"), "{text}");
+        assert!(text.contains("Solution"), "{text}");
+        add_task(
+            &kit(),
+            &AddTask {
+                slug: "say-why".to_string(),
+                dir: out.clone(),
+                title: Some("Say why it compiles".to_string()),
+                check: "rubric".to_string(),
+                runtime: None,
+                solutions: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(&sample).unwrap(), text);
+    }
+
+    #[test]
+    fn solutions_overlay_runs_on_a_copy_and_export_can_keep_them() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pack = tmp.path().join("drill");
+        let task = pack.join("trainings/values-move");
+        fs::create_dir_all(task.join("workspace")).unwrap();
+        fs::write(task.join("workspace/marker"), "starter\n").unwrap();
+        fs::create_dir_all(task.join("solutions")).unwrap();
+        fs::write(task.join("solutions/marker"), "answer\n").unwrap();
+        fs::write(
+            task.join("check.yaml"),
+            "kind: command\nrun: grep -q answer marker\ncwd: workspace\n",
+        )
+        .unwrap();
+
+        let prose = pack.join("trainings/say-why");
+        fs::create_dir_all(prose.join("check")).unwrap();
+        fs::create_dir_all(prose.join("solutions")).unwrap();
+        fs::write(prose.join("check/rubric.md"), "# Rubric\n").unwrap();
+        fs::write(prose.join("check.yaml"), "kind: rubric\nfile: check/rubric.md\n").unwrap();
+
+        fs::create_dir_all(pack.join("trainings/give-it-back/workspace")).unwrap();
+        fs::write(
+            pack.join("trainings/give-it-back/check.yaml"),
+            "kind: command\nrun: exit 0\ncwd: workspace\n",
+        )
+        .unwrap();
+        fs::write(
+            pack.join("training.yaml"),
+            "name: drill\ntitle: Drill\nruntime: none\ntasks:\n  - slug: values-move\n    title: Values move\n    check: command\n  - slug: say-why\n    title: Say why\n    check: rubric\n  - slug: give-it-back\n    title: Give it back\n    check: command\n",
+        )
+        .unwrap();
+
+        let learner = check(&pack, None, false).unwrap();
+        assert!(
+            learner.failures.iter().any(|line| line.contains("values-move:")),
+            "{:?}",
+            learner.failures
+        );
+        assert_eq!(fs::read_to_string(task.join("workspace/marker")).unwrap(), "starter\n");
+
+        let solved = check(&pack, None, true).unwrap();
+        assert!(solved.failures.is_empty(), "{:?}", solved.failures);
+        assert!(
+            solved.lines.iter().any(|line| line == "values-move: solutions ok"),
+            "{:?}",
+            solved.lines
+        );
+        assert!(
+            solved.lines.iter().any(|line| line.contains("say-why: solution needs a person")),
+            "{:?}",
+            solved.lines
+        );
+        assert!(
+            solved.lines.iter().any(|line| line.contains("give-it-back: no solutions")),
+            "{:?}",
+            solved.lines
+        );
+        assert_eq!(fs::read_to_string(task.join("workspace/marker")).unwrap(), "starter\n");
+
+        let hidden = tmp.path().join("hidden");
+        export_learner(&pack, &hidden, false).unwrap();
+        assert!(!hidden.join("trainings/values-move/solutions").exists());
+        assert!(hidden.join("trainings/values-move/workspace/marker").is_file());
+
+        let shown = tmp.path().join("shown");
+        export_learner(&pack, &shown, true).unwrap();
+        assert_eq!(
+            fs::read_to_string(shown.join("trainings/values-move/solutions/marker")).unwrap(),
+            "answer\n"
         );
     }
 }

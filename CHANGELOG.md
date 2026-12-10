@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `symcourse train` scaffolds a training pack. `train new` writes the pack (default runtime `none`). `train add` writes a rubric task under `trainings/<slug>/`. `train check` lists rubric tasks and runs command checks. `train export --learner` copies the pack and omits `author/`. Shape `training` and preset `writing` are rejected by `symcourse new`.
+- `symcourse train` scaffolds a training pack. `train new` writes the pack (default runtime `none`). `train add` writes a rubric task under `trainings/<slug>/`. `--solutions` also writes `solutions/response.md`. `train check` lists rubric tasks and runs command checks. `train check --solutions` overlays `solutions/` onto a copy of the workspace. `train export --learner` copies the pack and omits `author/` and `solutions/`. `--with-solutions` keeps `solutions/`. Shape `training` and preset `writing` are rejected by `symcourse new`.
 
 ## [0.2.1] - 2026-11-07
 

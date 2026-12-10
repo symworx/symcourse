@@ -16,14 +16,16 @@ cd __PACK_NAME__
 ## Authors
 
 Add a task with `symcourse train add <slug> --title "..."`.
+Add `solutions/` with `--solutions`.
 
-`author/` holds facilitator notes and samples. Share a learner copy with:
+`author/` holds facilitator notes. `solutions/` holds the sample answer when you wrote one. Share a learner copy with:
 
 ```bash
 symcourse train export --learner <dir>
+symcourse train export --learner <dir> --with-solutions
 ```
 
-That copy omits every `author/` directory.
+The first copy omits every `author/` directory and every `solutions/` directory. The second keeps `solutions/` and still omits `author/`.
 
 ## Repository map
 
@@ -33,4 +35,5 @@ That copy omits every `author/` directory.
 | `trainings/<slug>/brief.md` | What the learner sees |
 | `trainings/<slug>/workspace/` | Files the learner changes |
 | `trainings/<slug>/check.yaml` | How done is decided |
-| `trainings/<slug>/author/` | Notes and a sample. Omitted from a learner export |
+| `trainings/<slug>/solutions/` | Optional sample. Kept only with `--with-solutions` |
+| `trainings/<slug>/author/` | Facilitator notes. Omitted from a learner export |

@@ -80,19 +80,30 @@ runs. `symcourse new` rejects shape `training` and preset `writing`.
 ./cli/symcourse train add revise-abstract \
   --title "Revise the abstract"
 
+./cli/symcourse train add say-why \
+  --title "Say why it compiles" \
+  --solutions
+
 ./cli/symcourse train check
+./cli/symcourse train check --solutions
 ./cli/symcourse train export --learner ../abstract-workshop-learner
+./cli/symcourse train export --learner ../abstract-workshop-answers --with-solutions
 ```
 
 `train new` writes `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.gitignore`,
 `training.yaml`, and `trainings/README.md`, then `git init -b worx`.
 `train add` writes `trainings/<slug>/` with `brief.md`, `workspace/response.md`,
-`check.yaml`, `check/rubric.md`, and `author/notes.md`. Existing files are left
-alone. `train add` can also run inside a course tree. It adds `trainings/` and
-`training.yaml` and does not rewrite course files.
+`check.yaml`, `check/rubric.md`, and `author/notes.md`. `--solutions` also writes
+`solutions/response.md`. Existing files are left alone. `train add` can also run
+inside a course tree. It adds `trainings/` and `training.yaml` and does not
+rewrite course files.
 
-`author/` is for facilitator notes and samples. `export --learner` copies the
-pack and skips every `author/` directory and `.git`.
+`solutions/` is optional and holds the sample in the same shape as the files the
+learner edits. `author/` is facilitator notes. `export --learner` copies the pack
+and skips every `author/` directory, every `solutions/` directory, and `.git`.
+`--with-solutions` keeps `solutions/`. `train check --solutions` lays `solutions/`
+onto a copy of the workspace and runs command checks there. A rubric task is
+listed for a person. A task with no `solutions/` directory is reported and skipped.
 
 If `symkit` is on `PATH`, `new` then runs:
 

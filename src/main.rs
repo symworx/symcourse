@@ -134,7 +134,7 @@ enum TrainCommand {
     Add(TrainAddArgs),
     /// List rubric tasks and run command checks
     Check(TrainCheckArgs),
-    /// Copy a pack without author/
+    /// Copy a pack without author/. solutions/ is omitted unless --with-solutions
     Export(TrainExportArgs),
 }
 
@@ -173,6 +173,9 @@ struct TrainAddArgs {
     /// Runtime recorded on this task. Must be one the training shape allows
     #[arg(long)]
     runtime: Option<String>,
+    /// Also write solutions/response.md beside the workspace
+    #[arg(long)]
+    solutions: bool,
 }
 
 #[derive(Args)]
@@ -182,6 +185,9 @@ struct TrainCheckArgs {
     /// Pack directory (default: working directory)
     #[arg(long)]
     dir: Option<PathBuf>,
+    /// Overlay solutions/ onto a copy of the workspace and run command checks there
+    #[arg(long)]
+    solutions: bool,
 }
 
 #[derive(Args)]
@@ -191,9 +197,12 @@ struct TrainExportArgs {
     /// Pack directory (default: working directory)
     #[arg(long)]
     pack: Option<PathBuf>,
-    /// Omit every author/ directory
+    /// Omit every author/ directory, and solutions/ unless --with-solutions
     #[arg(long, required = true)]
     learner: bool,
+    /// Keep solutions/ in the learner copy
+    #[arg(long)]
+    with_solutions: bool,
 }
 
 #[derive(Args)]
@@ -357,6 +366,7 @@ fn train(args: TrainArgs) -> Result<()> {
                     title: args.title,
                     check: args.check,
                     runtime: args.runtime,
+                    solutions: args.solutions,
                 },
             )
         }
@@ -365,7 +375,7 @@ fn train(args: TrainArgs) -> Result<()> {
                 Some(path) => path,
                 None => env::current_dir()?,
             };
-            let report = train::check(&dir, args.slug.as_deref())?;
+            let report = train::check(&dir, args.slug.as_deref(), args.solutions)?;
             for line in &report.lines {
                 println!("{line}");
             }
@@ -383,7 +393,7 @@ fn train(args: TrainArgs) -> Result<()> {
                 Some(path) => path,
                 None => env::current_dir()?,
             };
-            train::export_learner(&pack, &args.dest)
+            train::export_learner(&pack, &args.dest, args.with_solutions)
         }
     }
 }

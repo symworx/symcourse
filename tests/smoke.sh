@@ -267,13 +267,25 @@ fi
 grep -q 'Revise the abstract' "$T_TR/trainings/revise-abstract/brief.md" || fail "task title"
 grep -q 'slug: revise-abstract' "$T_TR/training.yaml" || fail "task recorded"
 "$CLI" train check revise-abstract --dir "$T_TR" | grep -q 'needs a person' || fail "rubric check"
+[[ ! -e "$T_TR/trainings/revise-abstract/solutions" ]] || fail "solutions are opt-in"
+
+"$CLI" train add with-answer "$T_TR" --title "With an answer" --solutions
+[[ -f "$T_TR/trainings/with-answer/solutions/response.md" ]] || fail "solutions file"
+grep -q 'With an answer' "$T_TR/trainings/with-answer/solutions/response.md" || fail "solutions title"
+"$CLI" train check --solutions --dir "$T_TR" | grep -q 'with-answer: solution needs a person' || fail "solution rubric"
+"$CLI" train check --solutions --dir "$T_TR" | grep -q 'revise-abstract: no solutions' || fail "missing solutions"
 
 EXP="$TMP/abstract-workshop-learner"
 "$CLI" train export "$EXP" --learner --pack "$T_TR"
 [[ -f "$EXP/trainings/revise-abstract/brief.md" ]] || fail "export brief"
 [[ -f "$EXP/trainings/revise-abstract/check/rubric.md" ]] || fail "export rubric"
 [[ ! -e "$EXP/trainings/revise-abstract/author" ]] || fail "export must omit author"
+[[ ! -e "$EXP/trainings/with-answer/solutions" ]] || fail "export must omit solutions"
 [[ ! -e "$EXP/.git" ]] || fail "export must omit .git"
+EXP_ANS="$TMP/abstract-workshop-answers"
+"$CLI" train export "$EXP_ANS" --learner --with-solutions --pack "$T_TR"
+[[ -f "$EXP_ANS/trainings/with-answer/solutions/response.md" ]] || fail "export keeps solutions"
+[[ ! -e "$EXP_ANS/trainings/with-answer/author" ]] || fail "export with solutions still omits author"
 if grep -q 'Facilitator notes' "$EXP/trainings/revise-abstract/brief.md"; then
   fail "export brief must not contain author notes"
 fi
