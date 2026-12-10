@@ -1,7 +1,7 @@
 // Copyright (c) 2026, Nathaniel T. Berry
 // Licensed under the Apache License, Version 2.0.
 
-//! Department identity (`templates/department.yml`).
+//! `department.yml`: parse it, check a course number, and fill identity vars.
 
 use std::{
     collections::BTreeMap,

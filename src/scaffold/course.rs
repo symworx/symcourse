@@ -29,7 +29,7 @@ use crate::{
         Catalog,
         Resolve,
     },
-    department,
+    departments,
     error::{
         Error,
         Result,
@@ -78,7 +78,7 @@ pub fn scaffold(root: &Path, req: &NewCourse) -> Result<()> {
     if req.course_title.is_empty() {
         return Err(Error::MissingCourseTitle);
     }
-    let department = req.department.as_deref().map(department::load).transpose()?;
+    let department = req.department.as_deref().map(departments::load).transpose()?;
     if let Some(dept) = &department {
         dept.check_course(&req.course_name, &req.course_number)?;
     }
@@ -115,7 +115,7 @@ pub fn scaffold(root: &Path, req: &NewCourse) -> Result<()> {
         vars.insert(key.clone(), value.clone());
     }
     if let Some(dept) = &department {
-        department::overlay(
+        departments::overlay(
             &mut vars,
             dept,
             &req.course_name,
