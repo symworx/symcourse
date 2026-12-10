@@ -286,7 +286,11 @@ pub fn check(dir: &Path, slug: Option<&str>, solutions: bool) -> Result<CheckRep
         return Ok(CheckReport { lines, failures });
     }
     for task in tasks {
-        let outcome = if solutions { run_solutions(dir, task)? } else { run_task(dir, task)? };
+        let outcome = if solutions {
+            run_solutions(dir, task)?
+        } else {
+            run_task(dir, task)?
+        };
         match outcome {
             TaskOutcome::Line(line) => lines.push(line),
             TaskOutcome::Failed(line) => failures.push(line),
@@ -354,7 +358,11 @@ fn run_overlaid_command(task_dir: &Path, solutions: &Path, slug: &str, spec: &Ch
     if spec.run.trim().is_empty() {
         return Err(Error::Msg(format!("{slug}: command check has an empty run")));
     }
-    let cwd_rel = if spec.cwd.is_empty() { "workspace" } else { spec.cwd.as_str() };
+    let cwd_rel = if spec.cwd.is_empty() {
+        "workspace"
+    } else {
+        spec.cwd.as_str()
+    };
     let cwd = under_task(task_dir, cwd_rel)?;
     if !cwd.is_dir() {
         return Err(Error::Msg(format!("{slug}: check cwd not found: {cwd_rel}")));
@@ -363,11 +371,17 @@ fn run_overlaid_command(task_dir: &Path, solutions: &Path, slug: &str, spec: &Ch
     let staged = scratch.path.join("cwd");
     copy_tree(&cwd, &staged)?;
     copy_tree(solutions, &staged)?;
-    let status = Command::new("sh").arg("-c").arg(&spec.run).current_dir(&staged).status()?;
+    let status = Command::new("sh")
+        .arg("-c")
+        .arg(&spec.run)
+        .current_dir(&staged)
+        .status()?;
     if status.success() {
         Ok(TaskOutcome::Line(format!("{slug}: solutions ok")))
     } else {
-        Ok(TaskOutcome::Failed(format!("{slug}: solutions check failed ({status})")))
+        Ok(TaskOutcome::Failed(format!(
+            "{slug}: solutions check failed ({status})"
+        )))
     }
 }
 
@@ -883,12 +897,18 @@ mod tests {
             solved.lines
         );
         assert!(
-            solved.lines.iter().any(|line| line.contains("say-why: solution needs a person")),
+            solved
+                .lines
+                .iter()
+                .any(|line| line.contains("say-why: solution needs a person")),
             "{:?}",
             solved.lines
         );
         assert!(
-            solved.lines.iter().any(|line| line.contains("give-it-back: no solutions")),
+            solved
+                .lines
+                .iter()
+                .any(|line| line.contains("give-it-back: no solutions")),
             "{:?}",
             solved.lines
         );
