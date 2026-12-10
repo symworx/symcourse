@@ -44,3 +44,7 @@ The first copy omits every `solutions/` directory. The second keeps `solutions/`
 |:--|:--|:--|:--|
 <!-- symcourse modules -->
 
+Copyright (c) 2026, pack authors.
+
+File layout from the [symcourse](https://github.com/symworx/symcourse) package.
+

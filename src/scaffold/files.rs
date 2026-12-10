@@ -34,21 +34,35 @@ pub(crate) fn warn(msg: &str) {
 }
 
 pub(crate) fn init_git(outdir: &Path) -> Result<()> {
+    git_init(outdir, Some("worx"))
+}
+
+/// A training pack uses the machine's `init.defaultBranch`.
+pub(crate) fn init_git_local(outdir: &Path) -> Result<()> {
+    git_init(outdir, None)
+}
+
+fn git_init(outdir: &Path, branch: Option<&str>) -> Result<()> {
     if outdir.join(".git").is_dir() {
         return Ok(());
     }
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(outdir)
-        .arg("init")
-        .arg("-b")
-        .arg("worx")
-        .stdout(Stdio::null())
-        .status()?;
+    let mut command = Command::new("git");
+    command.arg("-C").arg(outdir);
+    if branch.is_none() {
+        command.arg("-c").arg("advice.defaultBranchName=false");
+    }
+    command.arg("init").stdout(Stdio::null());
+    if let Some(branch) = branch {
+        command.arg("-b").arg(branch);
+    }
+    let status = command.status()?;
     if !status.success() {
         return Err(Error::Msg(format!("git init failed ({status})")));
     }
-    log("git init (default branch worx)");
+    match branch {
+        Some(branch) => log(&format!("git init (default branch {branch})")),
+        None => log("git init"),
+    }
     Ok(())
 }
 

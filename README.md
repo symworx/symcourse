@@ -96,14 +96,15 @@ runs. `symcourse new` rejects shape `training` and preset `writing`.
 ```
 
 `train new` writes `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.gitignore`,
-`training.yaml`, and `trainings/README.md`, then `git init -b worx`.
+`training.yaml`, and `trainings/README.md`, then `git init` on the local default branch.
 `train add-module` writes the next `trainings/module-NN/` with `brief.md`,
 `workspace/instructions.md`, `workspace/.gitkeep`, a rubric `check.yaml` that
 names `--file` and `check/rubric.md`. It does not write the
 working file. `--solutions` writes an empty `solutions/<file>`. The module title
-is recorded in `training.yaml` and in the root `README.md` table. The workspace
-gitignore block is rewritten from every `workspace/.gitkeep`. List another
-tracked file there and run `symcourse train new` again.
+is recorded in `training.yaml` and in the root `README.md` table. That README
+ends with one copyright line and a link to this package. Module files do not.
+The workspace gitignore block is rewritten from every `workspace/.gitkeep`.
+List another tracked file there and run `symcourse train new` again.
 
 `train add` still writes `trainings/<slug>/` with `brief.md`,
 `workspace/response.md`, `check.yaml`, and `check/rubric.md`.

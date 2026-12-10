@@ -15,7 +15,3 @@ Help the author maintain tasks. A task is `brief.md`, `workspace/`, and `check.y
 - Do not add a language runtime, Containerfile, or test harness unless `training.yaml` already names one.
 - Match the task directories that are already here.
 - `workspace/.gitkeep` lists the tracked files. The learner creates the working file named in `instructions.md`. That file is gitignored.
-
-## Branch
-
-GitHub Flow. The default branch is **`worx`**.

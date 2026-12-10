@@ -19,7 +19,7 @@ pub use department_file::{
     edit_department,
 };
 pub(crate) use files::{
-    init_git,
+    init_git_local,
     install_file,
     log,
     materialize,

@@ -29,7 +29,7 @@ use crate::{
         Result,
     },
     scaffold::{
-        init_git,
+        init_git_local,
         install_file,
         log,
         materialize,
@@ -178,7 +178,7 @@ pub fn new_pack(root: &Path, req: &NewPack) -> Result<()> {
         log("created: training.yaml");
         created += 1;
     }
-    init_git(&req.outdir)?;
+    init_git_local(&req.outdir)?;
     sync_workspace_gitignore(&req.outdir, &mut created, &mut skipped)?;
     log(&format!("Done. created={created} skipped={skipped}"));
     log("Next: symcourse train add-module --title \"Task title\" --file greet.py");
@@ -1379,6 +1379,12 @@ mod tests {
             readme.contains("| `module-01` | Greet by name | rubric | `workspace/greet.py` |"),
             "{readme}"
         );
+        let marker = readme.find("<!-- symcourse modules -->").expect("modules marker");
+        let notice = readme.find("Copyright (c) 2026, pack authors.").expect("copyright");
+        assert!(notice > marker, "{readme}");
+        assert!(readme.contains("https://github.com/symworx/symcourse"), "{readme}");
+        let instructions = fs::read_to_string(out.join("trainings/module-01/workspace/instructions.md")).unwrap();
+        assert!(!instructions.contains("Copyright"), "{instructions}");
         let ignore = fs::read_to_string(out.join(".gitignore")).unwrap();
         assert!(
             ignore.contains("!trainings/module-01/workspace/instructions.md"),

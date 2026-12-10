@@ -1,7 +1,5 @@
 # Contributing to __PACK_TITLE__
 
-Author on **`worx`**. Open a small pull request against **`worx`**.
-
 - Do not commit secrets, credentials, or personal data.
 - Put the task text in `workspace/instructions.md`.
 - Put a sample answer under `trainings/<slug>/solutions/` when that task has one.

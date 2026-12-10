@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A training task no longer includes `author/`. The module task text is `workspace/instructions.md`. `export --learner` still skips a leftover `author/` directory.
+- `train new` runs `git init` on the local default branch. Training `AGENTS.md` and `CONTRIBUTING.md` do not name a branch.
+- The training pack README ends with one copyright line and a link to the symcourse package. Module files do not.
 
 ### Fixed
 
