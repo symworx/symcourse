@@ -33,8 +33,12 @@ use crate::{
         install_file,
         log,
         materialize,
+        upsert_marked_block,
     },
 };
+
+const WORKSPACE_BEGIN: &str = "# BEGIN symcourse trainings workspace";
+const WORKSPACE_END: &str = "# END symcourse trainings workspace";
 
 const TASK_FILES: &[(&str, &str)] = &[
     ("shapes/training/task/brief.md.tpl", "brief.md"),
@@ -62,6 +66,13 @@ pub struct AddTask {
     pub title: Option<String>,
     pub check: String,
     pub runtime: Option<String>,
+    pub solutions: bool,
+}
+
+pub struct AddModule {
+    pub dir: PathBuf,
+    pub title: String,
+    pub file: String,
     pub solutions: bool,
 }
 
@@ -98,11 +109,16 @@ struct CheckFile {
     run: String,
     #[serde(default)]
     cwd: String,
+    /// Learner file, relative to `cwd`. Absent on checks written before this field.
+    #[serde(default)]
+    work: String,
 }
 
 enum TaskOutcome {
     Line(String),
     Failed(String),
+    /// Printed on stdout and counted as a failure.
+    Missing(String),
 }
 
 pub fn new_pack(root: &Path, req: &NewPack) -> Result<()> {
@@ -164,8 +180,9 @@ pub fn new_pack(root: &Path, req: &NewPack) -> Result<()> {
         created += 1;
     }
     init_git(&req.outdir)?;
+    sync_workspace_gitignore(&req.outdir, &mut created, &mut skipped)?;
     log(&format!("Done. created={created} skipped={skipped}"));
-    log("Next: symcourse train add <slug> --title \"Task title\"");
+    log("Next: symcourse train add-module --title \"Task title\" --file greet.py");
     Ok(())
 }
 
@@ -253,6 +270,118 @@ pub fn add_task(root: &Path, req: &AddTask) -> Result<()> {
     Ok(())
 }
 
+pub fn add_module(root: &Path, req: &AddModule) -> Result<()> {
+    let title = req.title.trim();
+    if title.is_empty() {
+        return Err(Error::MissingPackTitle);
+    }
+    if title.contains('|') || title.contains('\n') {
+        return Err(Error::Msg("module title cannot contain '|' or a newline".into()));
+    }
+    let work_file = check_work_file(&req.file)?;
+    if is_root(&req.dir) {
+        let shown = fs::canonicalize(&req.dir).unwrap_or_else(|_| req.dir.clone());
+        return Err(Error::KitRoot(shown));
+    }
+    if !req.dir.is_dir() {
+        return Err(Error::Msg(format!("pack directory not found: {}", req.dir.display())));
+    }
+
+    let path = req.dir.join("training.yaml");
+    let mut training = if path.is_file() {
+        load_training(&path)?
+    } else {
+        let name = dir_name(&req.dir)?;
+        TrainingFile {
+            name: name.clone(),
+            title: name,
+            runtime: "none".to_string(),
+            tasks: Vec::new(),
+        }
+    };
+    let slug = next_module_slug(&training, &req.dir)?;
+    let mut vars = BTreeMap::new();
+    vars.insert("TASK_SLUG".to_string(), slug.clone());
+    vars.insert("TASK_TITLE".to_string(), title.to_string());
+    vars.insert("WORK_FILE".to_string(), work_file.clone());
+
+    let template_dir = root.join("templates");
+    let mut created = 0u32;
+    let mut skipped = 0u32;
+    let module_files = [
+        (
+            "shapes/training/module/brief.md.tpl",
+            format!("trainings/{slug}/brief.md"),
+        ),
+        (
+            "shapes/training/module/workspace/instructions.md.tpl",
+            format!("trainings/{slug}/workspace/instructions.md"),
+        ),
+        (
+            "shapes/training/module/workspace/gitkeep.tpl",
+            format!("trainings/{slug}/workspace/.gitkeep"),
+        ),
+        (
+            "shapes/training/module/check/rubric.md.tpl",
+            format!("trainings/{slug}/check/rubric.md"),
+        ),
+        (
+            "shapes/training/module/author/notes.md.tpl",
+            format!("trainings/{slug}/author/notes.md"),
+        ),
+    ];
+    for (src, dest) in &module_files {
+        install_file(&template_dir, &req.dir, src, dest, &vars, &mut created, &mut skipped)?;
+    }
+    let check_rel = format!("trainings/{slug}/check.yaml");
+    let check_path = req.dir.join(&check_rel);
+    if check_path.exists() {
+        log(&format!("skip (exists): {check_rel}"));
+        skipped += 1;
+    } else {
+        if let Some(parent) = check_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&check_path, module_check_yaml(&work_file))?;
+        log(&format!("created: {check_rel}"));
+        created += 1;
+    }
+    if req.solutions {
+        let solution_rel = format!("trainings/{slug}/solutions/{work_file}");
+        let solution = req.dir.join(&solution_rel);
+        if solution.exists() {
+            log(&format!("skip (exists): {solution_rel}"));
+            skipped += 1;
+        } else {
+            if let Some(parent) = solution.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&solution, "\n")?;
+            log(&format!("created: {solution_rel}"));
+            created += 1;
+        }
+    }
+
+    if training.tasks.iter().any(|task| task.slug == slug) {
+        log(&format!("skip (exists): training.yaml task {slug}"));
+        skipped += 1;
+    } else {
+        training.tasks.push(TrainingTask {
+            slug: slug.clone(),
+            title: title.to_string(),
+            check: "rubric".to_string(),
+            runtime: None,
+        });
+        save_training(&path, &training)?;
+        log(&format!("updated: training.yaml ({slug})"));
+        created += 1;
+    }
+    insert_module_readme(&req.dir, &slug, title, &work_file, &mut created, &mut skipped)?;
+    sync_workspace_gitignore(&req.dir, &mut created, &mut skipped)?;
+    log(&format!("Done. created={created} skipped={skipped}"));
+    Ok(())
+}
+
 pub fn check(dir: &Path, slug: Option<&str>, solutions: bool) -> Result<CheckReport> {
     if is_root(dir) {
         return Err(Error::Msg(
@@ -294,6 +423,10 @@ pub fn check(dir: &Path, slug: Option<&str>, solutions: bool) -> Result<CheckRep
         match outcome {
             TaskOutcome::Line(line) => lines.push(line),
             TaskOutcome::Failed(line) => failures.push(line),
+            TaskOutcome::Missing(line) => {
+                lines.push(line.clone());
+                failures.push(line);
+            }
         }
     }
     Ok(CheckReport { lines, failures })
@@ -371,6 +504,9 @@ fn run_overlaid_command(task_dir: &Path, solutions: &Path, slug: &str, spec: &Ch
     let staged = scratch.path.join("cwd");
     copy_tree(&cwd, &staged)?;
     copy_tree(solutions, &staged)?;
+    if let Some(missing) = missing_staged_work(&staged, slug, spec)? {
+        return Ok(TaskOutcome::Missing(missing));
+    }
     let status = Command::new("sh")
         .arg("-c")
         .arg(&spec.run)
@@ -391,6 +527,9 @@ fn run_task(dir: &Path, task: &TrainingTask) -> Result<TaskOutcome> {
     match spec.kind.as_str() {
         "rubric" => {
             require_rubric(&task_dir, &task.slug, &spec)?;
+            if let Some(missing) = missing_work(&task_dir, &task.slug, &spec)? {
+                return Ok(TaskOutcome::Missing(missing));
+            }
             Ok(TaskOutcome::Line(format!(
                 "{}: needs a person ({})",
                 task.slug, spec.file
@@ -400,11 +539,10 @@ fn run_task(dir: &Path, task: &TrainingTask) -> Result<TaskOutcome> {
             if spec.run.trim().is_empty() {
                 return Err(Error::Msg(format!("{}: command check has an empty run", task.slug)));
             }
-            let cwd_rel = if spec.cwd.is_empty() {
-                "workspace"
-            } else {
-                spec.cwd.as_str()
-            };
+            if let Some(missing) = missing_work(&task_dir, &task.slug, &spec)? {
+                return Ok(TaskOutcome::Missing(missing));
+            }
+            let cwd_rel = cwd_rel(&spec);
             let cwd = under_task(&task_dir, cwd_rel)?;
             if !cwd.is_dir() {
                 return Err(Error::Msg(format!("{}: check cwd not found: {cwd_rel}", task.slug)));
@@ -486,6 +624,298 @@ fn copy_tree(src: &Path, dest: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn cwd_rel(spec: &CheckFile) -> &str {
+    let cwd = spec.cwd.trim();
+    if cwd.is_empty() { "workspace" } else { cwd }
+}
+
+fn work_display(spec: &CheckFile) -> String {
+    format!("{}/{}", cwd_rel(spec), spec.work.trim())
+}
+
+fn missing_work(task_dir: &Path, slug: &str, spec: &CheckFile) -> Result<Option<String>> {
+    let work = spec.work.trim();
+    if work.is_empty() {
+        return Ok(None);
+    }
+    let rel = work_display(spec);
+    let path = under_task(task_dir, &rel)?;
+    if path.is_file() {
+        Ok(None)
+    } else {
+        Ok(Some(format!("{slug}: create {rel}")))
+    }
+}
+
+fn missing_staged_work(staged: &Path, slug: &str, spec: &CheckFile) -> Result<Option<String>> {
+    let work = spec.work.trim();
+    if work.is_empty() {
+        return Ok(None);
+    }
+    let path = under_task(staged, work)?;
+    if path.is_file() {
+        Ok(None)
+    } else {
+        Ok(Some(format!("{slug}: solutions missing {}", work_display(spec))))
+    }
+}
+
+fn check_rel_path(file: &str) -> Result<String> {
+    let file = file.trim().trim_matches('/');
+    if file.is_empty() {
+        return Err(Error::Msg("module path is empty".into()));
+    }
+    let _ = under_task(Path::new("."), file)?;
+    if file.chars().any(|c| matches!(c, '*' | '?' | '[' | ']' | '\\')) {
+        return Err(Error::Msg(format!("unsafe path '{file}'")));
+    }
+    Ok(file.to_string())
+}
+
+fn check_work_file(file: &str) -> Result<String> {
+    let file = check_rel_path(file)?;
+    if file == "instructions.md"
+        || file == ".gitkeep"
+        || file.ends_with("/instructions.md")
+        || file.ends_with("/.gitkeep")
+    {
+        return Err(Error::Msg(format!(
+            "module --file '{file}' is a tracked workspace file"
+        )));
+    }
+    Ok(file)
+}
+
+fn module_check_yaml(work: &str) -> String {
+    format!("kind: rubric\nfile: check/rubric.md\nwork: {}\n", yaml_scalar(work))
+}
+
+fn yaml_scalar(value: &str) -> String {
+    let plain = value
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/'));
+    if plain {
+        value.to_string()
+    } else {
+        format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+}
+
+fn next_module_slug(training: &TrainingFile, dir: &Path) -> Result<String> {
+    let mut max = 0u32;
+    for task in &training.tasks {
+        if let Some(number) = module_number(&task.slug) {
+            max = max.max(number);
+        }
+    }
+    if let Ok(entries) = fs::read_dir(dir.join("trainings")) {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                if let Some(number) = module_number(name) {
+                    max = max.max(number);
+                }
+            }
+        }
+    }
+    let mut number = max + 1;
+    loop {
+        let slug = format!("module-{number:02}");
+        let taken = dir.join("trainings").join(&slug).exists() || training.tasks.iter().any(|task| task.slug == slug);
+        if !taken {
+            return Ok(slug);
+        }
+        number += 1;
+        if number > max + 1000 {
+            return Err(Error::Msg("could not choose the next module number".into()));
+        }
+    }
+}
+
+fn module_number(name: &str) -> Option<u32> {
+    let rest = name.strip_prefix("module-")?;
+    if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    rest.parse().ok()
+}
+
+fn insert_module_readme(
+    dir: &Path,
+    slug: &str,
+    title: &str,
+    file: &str,
+    created: &mut u32,
+    skipped: &mut u32,
+) -> Result<()> {
+    let path = dir.join("README.md");
+    if !path.is_file() {
+        log("skip: README.md");
+        *skipped += 1;
+        return Ok(());
+    }
+    let text = fs::read_to_string(&path)?;
+    if !text.contains("<!-- symcourse modules -->") && !text.contains("## Modules") && !text.contains("A training pack")
+    {
+        log("skip: README.md is not a training pack");
+        *skipped += 1;
+        return Ok(());
+    }
+    let next = insert_module_row(&text, slug, title, file);
+    if next == text {
+        log(&format!("skip (exists): README.md {slug}"));
+        *skipped += 1;
+        return Ok(());
+    }
+    fs::write(&path, next)?;
+    log(&format!("updated: README.md ({slug})"));
+    *created += 1;
+    Ok(())
+}
+
+fn insert_module_row(readme: &str, slug: &str, title: &str, file: &str) -> String {
+    let row = format!("| `{slug}` | {title} | rubric | `workspace/{file}` |\n");
+    if readme.lines().any(|line| line.starts_with(&format!("| `{slug}` |"))) {
+        return readme.to_string();
+    }
+    if let Some(idx) = readme.find("<!-- symcourse modules -->") {
+        let mut out = String::new();
+        out.push_str(&readme[..idx]);
+        out.push_str(&row);
+        out.push_str(&readme[idx..]);
+        return out;
+    }
+    if let Some(section) = readme.find("## Modules") {
+        let after = &readme[section..];
+        let end_rel = after.find("\n## ").map(|index| index + 1).unwrap_or(after.len());
+        let section_text = &after[..end_rel];
+        let mut last_row_end = None;
+        let mut offset = 0;
+        for line in section_text.split_inclusive('\n') {
+            let trimmed = line.trim_end_matches(['\n', '\r']);
+            if trimmed.starts_with('|') {
+                last_row_end = Some(offset + line.len());
+            }
+            offset += line.len();
+        }
+        if let Some(rel) = last_row_end {
+            let at = section + rel;
+            let mut out = String::new();
+            out.push_str(&readme[..at]);
+            out.push_str(&row);
+            out.push_str(&readme[at..]);
+            return out;
+        }
+    }
+    let mut out = readme.to_string();
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    if !out.is_empty() && !out.ends_with("\n\n") {
+        out.push('\n');
+    }
+    out.push_str("## Modules\n\n| Module | Title | Check | Learner file |\n|:--|:--|:--|:--|\n");
+    out.push_str(&row);
+    out.push_str("<!-- symcourse modules -->\n");
+    out
+}
+
+fn sync_workspace_gitignore(dir: &Path, created: &mut u32, skipped: &mut u32) -> Result<()> {
+    let block = workspace_block(&workspace_keeps(dir)?)?;
+    let path = dir.join(".gitignore");
+    let existing = if path.is_file() {
+        fs::read_to_string(&path)?
+    } else {
+        String::new()
+    };
+    let next = upsert_marked_block(&existing, WORKSPACE_BEGIN, WORKSPACE_END, &block)?;
+    if next == existing {
+        log("skip (exists): .gitignore trainings workspace");
+        *skipped += 1;
+        return Ok(());
+    }
+    fs::write(&path, next)?;
+    log("updated: .gitignore trainings workspace");
+    *created += 1;
+    Ok(())
+}
+
+fn workspace_keeps(dir: &Path) -> Result<Vec<(String, Vec<String>)>> {
+    let root = dir.join("trainings");
+    let mut modules = Vec::new();
+    if !root.is_dir() {
+        return Ok(modules);
+    }
+    let mut names = Vec::new();
+    for entry in fs::read_dir(&root)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            if let Some(name) = entry.file_name().to_str() {
+                names.push(name.to_string());
+            }
+        }
+    }
+    names.sort();
+    for name in names {
+        let gitkeep = root.join(&name).join("workspace/.gitkeep");
+        if !gitkeep.is_file() {
+            continue;
+        }
+        let paths = parse_workspace_gitkeep(&fs::read_to_string(&gitkeep)?)?;
+        modules.push((name, paths));
+    }
+    Ok(modules)
+}
+
+fn parse_workspace_gitkeep(text: &str) -> Result<Vec<String>> {
+    let mut paths = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim().trim_start_matches('!').trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let rel = check_rel_path(line)?;
+        if rel == ".gitkeep" || paths.iter().any(|path| path == &rel) {
+            continue;
+        }
+        paths.push(rel);
+    }
+    Ok(paths)
+}
+
+fn workspace_block(modules: &[(String, Vec<String>)]) -> Result<String> {
+    let mut lines = vec![
+        WORKSPACE_BEGIN.to_string(),
+        "# Learner work copies stay untracked.".to_string(),
+        "# Track another file by listing it in workspace/.gitkeep, then run symcourse train new again.".to_string(),
+        "trainings/**/workspace/**".to_string(),
+        "!trainings/**/workspace/.gitkeep".to_string(),
+    ];
+    for (module, paths) in modules {
+        for rel in paths {
+            let path = Path::new(rel);
+            let ancestors: Vec<_> = path
+                .parent()
+                .into_iter()
+                .flat_map(|parent| parent.ancestors())
+                .collect();
+            for dir in ancestors.into_iter().rev() {
+                if dir.as_os_str().is_empty() {
+                    continue;
+                }
+                let pattern = format!("!trainings/{module}/workspace/{}/", dir.display());
+                if !lines.contains(&pattern) {
+                    lines.push(pattern);
+                }
+            }
+            lines.push(format!("!trainings/{module}/workspace/{rel}"));
+        }
+    }
+    lines.push(WORKSPACE_END.to_string());
+    let mut block = lines.join("\n");
+    block.push('\n');
+    Ok(block)
 }
 
 fn under_task(task_dir: &Path, rel: &str) -> Result<PathBuf> {
@@ -924,6 +1354,176 @@ mod tests {
         assert_eq!(
             fs::read_to_string(shown.join("trainings/values-move/solutions/marker")).unwrap(),
             "answer\n"
+        );
+    }
+
+    #[test]
+    fn add_module_numbers_files_and_ignores_the_work_copy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out = tmp.path().join("drill");
+        new_pack(&kit(), &pack_req(out.clone(), "drill")).unwrap();
+        add_module(
+            &kit(),
+            &AddModule {
+                dir: out.clone(),
+                title: "Greet by name".to_string(),
+                file: "greet.py".to_string(),
+                solutions: true,
+            },
+        )
+        .unwrap();
+        assert!(out.join("trainings/module-01/workspace/instructions.md").is_file());
+        assert!(out.join("trainings/module-01/workspace/.gitkeep").is_file());
+        assert!(!out.join("trainings/module-01/workspace/greet.py").exists());
+        assert!(out.join("trainings/module-01/solutions/greet.py").is_file());
+        let yaml = fs::read_to_string(out.join("training.yaml")).unwrap();
+        assert!(yaml.contains("slug: module-01"), "{yaml}");
+        assert!(yaml.contains("title: Greet by name"), "{yaml}");
+        let readme = fs::read_to_string(out.join("README.md")).unwrap();
+        assert!(
+            readme.contains("| `module-01` | Greet by name | rubric | `workspace/greet.py` |"),
+            "{readme}"
+        );
+        let ignore = fs::read_to_string(out.join(".gitignore")).unwrap();
+        assert!(
+            ignore.contains("!trainings/module-01/workspace/instructions.md"),
+            "{ignore}"
+        );
+
+        let missing = check(&out, Some("module-01"), false).unwrap();
+        assert!(
+            missing
+                .lines
+                .iter()
+                .any(|line| line == "module-01: create workspace/greet.py"),
+            "{:?}",
+            missing.lines
+        );
+        assert!(
+            missing
+                .failures
+                .iter()
+                .any(|line| line.contains("create workspace/greet.py"))
+        );
+
+        let solved = check(&out, Some("module-01"), true).unwrap();
+        assert!(
+            solved.lines.iter().any(|line| line.contains("solution needs a person")),
+            "{:?}",
+            solved.lines
+        );
+
+        add_module(
+            &kit(),
+            &AddModule {
+                dir: out.clone(),
+                title: "Count words".to_string(),
+                file: "words.py".to_string(),
+                solutions: false,
+            },
+        )
+        .unwrap();
+        assert!(out.join("trainings/module-02/workspace/instructions.md").is_file());
+        assert!(!out.join("trainings/module-02/solutions").exists());
+
+        let work = out.join("trainings/module-01/workspace/greet.py");
+        fs::write(&work, "def greet(name):\n    return 'Hello, ' + name\n").unwrap();
+        let ignored = Command::new("git")
+            .args([
+                "-C",
+                out.to_str().unwrap(),
+                "check-ignore",
+                "-q",
+                "trainings/module-01/workspace/greet.py",
+            ])
+            .status()
+            .unwrap();
+        assert!(ignored.success(), "work file should be ignored");
+        let tracked = Command::new("git")
+            .args([
+                "-C",
+                out.to_str().unwrap(),
+                "check-ignore",
+                "-q",
+                "trainings/module-01/workspace/instructions.md",
+            ])
+            .status()
+            .unwrap();
+        assert!(!tracked.success(), "instructions.md should be tracked");
+
+        let gitkeep = out.join("trainings/module-01/workspace/.gitkeep");
+        let mut keep = fs::read_to_string(&gitkeep).unwrap();
+        keep.push_str("notes.md\n");
+        fs::write(&gitkeep, keep).unwrap();
+        fs::write(out.join("trainings/module-01/workspace/notes.md"), "hi\n").unwrap();
+        new_pack(&kit(), &pack_req(out.clone(), "drill")).unwrap();
+        let ignore = fs::read_to_string(out.join(".gitignore")).unwrap();
+        assert!(ignore.contains("!trainings/module-01/workspace/notes.md"), "{ignore}");
+        let notes = Command::new("git")
+            .args([
+                "-C",
+                out.to_str().unwrap(),
+                "check-ignore",
+                "-q",
+                "trainings/module-01/workspace/notes.md",
+            ])
+            .status()
+            .unwrap();
+        assert!(!notes.success(), "a path listed in .gitkeep should be tracked");
+    }
+
+    #[test]
+    fn command_check_names_a_missing_work_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pack = tmp.path().join("drill");
+        fs::create_dir_all(pack.join("trainings/module-01/workspace")).unwrap();
+        fs::write(
+            pack.join("trainings/module-01/check.yaml"),
+            "kind: command\ncwd: workspace\nwork: main.rs\nrun: exit 0\n",
+        )
+        .unwrap();
+        fs::write(
+            pack.join("training.yaml"),
+            "name: drill\ntitle: Drill\nruntime: none\ntasks:\n  - slug: module-01\n    title: Move\n    check: command\n",
+        )
+        .unwrap();
+        let missing = check(&pack, None, false).unwrap();
+        assert!(
+            missing
+                .lines
+                .iter()
+                .any(|line| line == "module-01: create workspace/main.rs"),
+            "{:?}",
+            missing.lines
+        );
+        assert!(!missing.failures.is_empty());
+
+        fs::write(pack.join("trainings/module-01/workspace/main.rs"), "fn main() {}\n").unwrap();
+        let present = check(&pack, None, false).unwrap();
+        assert!(
+            present.lines.iter().any(|line| line == "module-01: ok"),
+            "{:?}",
+            present.lines
+        );
+        assert!(present.failures.is_empty(), "{:?}", present.failures);
+
+        fs::create_dir_all(pack.join("trainings/module-01/solutions")).unwrap();
+        fs::remove_file(pack.join("trainings/module-01/workspace/main.rs")).unwrap();
+        let unsolved = check(&pack, None, true).unwrap();
+        assert!(
+            unsolved
+                .lines
+                .iter()
+                .any(|line| line == "module-01: solutions missing workspace/main.rs"),
+            "{:?}",
+            unsolved.lines
+        );
+        fs::write(pack.join("trainings/module-01/solutions/main.rs"), "fn main() {}\n").unwrap();
+        let solved = check(&pack, None, true).unwrap();
+        assert!(
+            solved.lines.iter().any(|line| line == "module-01: solutions ok"),
+            "{:?}",
+            solved.lines
         );
     }
 }

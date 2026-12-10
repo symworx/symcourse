@@ -24,3 +24,4 @@ pub(crate) use files::{
     log,
     materialize,
 };
+pub(crate) use migration::upsert_marked_block;

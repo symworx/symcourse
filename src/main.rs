@@ -132,6 +132,8 @@ enum TrainCommand {
     New(TrainNewArgs),
     /// Add a rubric task under trainings/<slug>/
     Add(TrainAddArgs),
+    /// Add the next module-NN. The learner creates the working file
+    AddModule(TrainAddModuleArgs),
     /// List rubric tasks and run command checks
     Check(TrainCheckArgs),
     /// Copy a pack without author/. solutions/ is omitted unless --with-solutions
@@ -174,6 +176,21 @@ struct TrainAddArgs {
     #[arg(long)]
     runtime: Option<String>,
     /// Also write solutions/response.md beside the workspace
+    #[arg(long)]
+    solutions: bool,
+}
+
+#[derive(Args)]
+struct TrainAddModuleArgs {
+    /// Pack or course directory (default: working directory)
+    dir: Option<PathBuf>,
+    /// Module title
+    #[arg(long)]
+    title: String,
+    /// Working file the learner creates, relative to workspace/
+    #[arg(long, default_value = "response.md")]
+    file: String,
+    /// Also write an empty solutions/<file>
     #[arg(long)]
     solutions: bool,
 }
@@ -366,6 +383,21 @@ fn train(args: TrainArgs) -> Result<()> {
                     title: args.title,
                     check: args.check,
                     runtime: args.runtime,
+                    solutions: args.solutions,
+                },
+            )
+        }
+        TrainCommand::AddModule(args) => {
+            let dir = match args.dir {
+                Some(path) => path,
+                None => env::current_dir()?,
+            };
+            train::add_module(
+                &root,
+                &train::AddModule {
+                    dir,
+                    title: args.title,
+                    file: args.file,
                     solutions: args.solutions,
                 },
             )

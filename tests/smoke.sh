@@ -290,6 +290,26 @@ if grep -q 'Facilitator notes' "$EXP/trainings/revise-abstract/brief.md"; then
   fail "export brief must not contain author notes"
 fi
 
+"$CLI" train add-module "$T_TR" --title "Greet by name" --file greet.py
+[[ -f "$T_TR/trainings/module-01/workspace/instructions.md" ]] || fail "module instructions"
+[[ -f "$T_TR/trainings/module-01/workspace/.gitkeep" ]] || fail "module gitkeep"
+[[ ! -e "$T_TR/trainings/module-01/workspace/greet.py" ]] || fail "module must not write the work file"
+grep -q 'slug: module-01' "$T_TR/training.yaml" || fail "module recorded"
+grep -q 'Greet by name' "$T_TR/README.md" || fail "module readme row"
+grep -q '!trainings/module-01/workspace/instructions.md' "$T_TR/.gitignore" || fail "module gitignore"
+if "$CLI" train check module-01 --dir "$T_TR" >"$TMP/module-out" 2>"$TMP/module-err"; then
+  fail "missing work file must fail the check"
+fi
+grep -q 'module-01: create workspace/greet.py' "$TMP/module-out" || fail "create line"
+printf 'def greet(name):\n    return name\n' > "$T_TR/trainings/module-01/workspace/greet.py"
+git -C "$T_TR" check-ignore -q "trainings/module-01/workspace/greet.py" || fail "work file must be ignored"
+if git -C "$T_TR" check-ignore -q "trainings/module-01/workspace/instructions.md"; then
+  fail "instructions must stay tracked"
+fi
+"$CLI" train add-module "$T_TR" --title "With a sample" --file answer.md --solutions
+[[ -f "$T_TR/trainings/module-02/solutions/answer.md" ]] || fail "module solutions file"
+grep -q '!trainings/module-02/workspace/instructions.md' "$T_TR/.gitignore" || fail "second module gitignore"
+
 # a task can sit beside course files
 "$CLI" train add critique "$T1" --title "Critique the brief"
 [[ -f "$T1/trainings/critique/brief.md" ]] || fail "task inside a course"

@@ -144,7 +144,7 @@ fn migration_block(extras: &[String]) -> String {
     block
 }
 
-fn upsert_marked_block(text: &str, begin: &str, end: &str, block: &str) -> Result<String> {
+pub(crate) fn upsert_marked_block(text: &str, begin: &str, end: &str, block: &str) -> Result<String> {
     let Some(start) = text.find(begin) else {
         let mut out = text.to_string();
         if !out.is_empty() && !out.ends_with('\n') {
@@ -160,7 +160,7 @@ fn upsert_marked_block(text: &str, begin: &str, end: &str, block: &str) -> Resul
         return Ok(out);
     };
     let Some(rel_end) = text[start..].find(end) else {
-        return Err(Error::Msg(".gitignore migration-docs marker is incomplete".into()));
+        return Err(Error::Msg(format!(".gitignore marker is incomplete: {begin}")));
     };
     let mut end_pos = start + rel_end + end.len();
     if text[end_pos..].starts_with('\n') {
