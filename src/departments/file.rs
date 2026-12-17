@@ -278,7 +278,7 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/department.yml");
         let dept = load(&path).unwrap();
         assert_eq!(dept.slug, "msia");
-        assert_eq!(dept.org.as_deref(), Some("msia"));
+        assert_eq!(dept.org.as_deref(), Some("informatics"));
         assert_eq!(dept.runtime.as_deref(), Some("uv"));
         assert_eq!(dept.course_numbers, vec!["ian".to_string()]);
         dept.check_course("ian-6xx", "IAN 6xx").unwrap();

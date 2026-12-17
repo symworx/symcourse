@@ -117,7 +117,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         extract_embedded(dir.path()).unwrap();
         assert!(is_root(dir.path()));
-        let release = dir.path().join("templates/orgs/msia/release.yml");
+        let release = dir.path().join("templates/orgs/informatics/release.yml.tpl");
         let pages = dir
             .path()
             .join("templates/extras/pages/.github/workflows/pages.yml.tpl");

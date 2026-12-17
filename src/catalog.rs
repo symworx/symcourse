@@ -518,20 +518,20 @@ mod tests {
     }
 
     #[test]
-    fn list_names_defaults_and_msia() {
+    fn list_names_defaults_and_informatics() {
         let text = repo_catalog().format_list();
         assert!(text.contains("shape    course"));
-        assert!(text.contains("msia"));
+        assert!(text.contains("informatics"));
         assert!(text.contains("preset") || text.contains("Presets:"));
     }
 
     #[test]
-    fn preset_msia_fills_empty_flags_and_org_vars() {
+    fn preset_informatics_fills_empty_flags_and_org_vars() {
         let cat = repo_catalog();
-        let (shape, runtime, org) = cat.apply_preset(Some("msia"), None, None, None).unwrap();
+        let (shape, runtime, org) = cat.apply_preset(Some("informatics"), None, None, None).unwrap();
         assert_eq!(shape, "course");
         assert_eq!(runtime, "uv");
-        assert_eq!(org, "msia");
+        assert_eq!(org, "informatics");
         let resolved = cat
             .resolve(Resolve {
                 shape: &shape,
@@ -553,10 +553,10 @@ mod tests {
     #[test]
     fn explicit_flag_overrides_preset() {
         let cat = repo_catalog();
-        let (shape, runtime, org) = cat.apply_preset(Some("msia"), None, Some("none"), None).unwrap();
+        let (shape, runtime, org) = cat.apply_preset(Some("informatics"), None, Some("none"), None).unwrap();
         assert_eq!(runtime, "none");
         assert_eq!(shape, "course");
-        assert_eq!(org, "msia");
+        assert_eq!(org, "informatics");
     }
 
     #[test]
@@ -588,9 +588,9 @@ mod tests {
         let (shape, runtime) = cat.apply_train(Some("writing"), None).unwrap();
         assert_eq!(shape, "training");
         assert_eq!(runtime, "none");
-        let err = cat.apply_train(Some("msia"), None).unwrap_err();
+        let err = cat.apply_train(Some("informatics"), None).unwrap_err();
         let msg = err.to_string();
-        assert!(msg.contains("preset 'msia'"), "{msg}");
+        assert!(msg.contains("preset 'informatics'"), "{msg}");
         assert!(msg.contains("symcourse new"), "{msg}");
         let err = cat.apply_train(None, Some("uv")).unwrap_err();
         let msg = err.to_string();

@@ -1,19 +1,19 @@
 # __COURSE_CODE__ — student quick start
 
-Clone **`worx`**, run the course environment, then work from the handbook. **Upload graded work on Canvas**, not to GitHub.
+Clone **`worx`**, run the course environment, then work from the handbook. **Upload graded work on __LMS__**, not to GitHub.
 
-Org-wide GitHub account / invitation steps: [github.com/uncg-msia](https://github.com/uncg-msia).
+Org-wide GitHub account / invitation steps: [github.com/__GITHUB_ORG__](https://github.com/__GITHUB_ORG__).
 
 ## 1. Clone `worx`
 
 ```bash
-git clone https://github.com/uncg-msia/__COURSE_NAME__.git
+__CLONE_SNIPPET__
 cd __COURSE_NAME__
 git checkout worx
 git pull
 ```
 
-If GitHub says **repository not found**, you have not been granted access yet, or you are signed in to a different GitHub account. Write the instructor with your GitHub username and the UNCG email on that account.
+If GitHub says **repository not found**, you have not been granted access yet, or you are signed in to a different GitHub account. Write the instructor with your GitHub username and the school email on that account.
 
 Stay on **`worx`** for labs and notes. Open a pull request against **`worx`** for a materials fix.
 
@@ -67,8 +67,9 @@ Expected: one line starting with `ok` and version numbers.
 | Start here | Why |
 |:--|:--|
 | [README.md](README.md) | Course identity and outcomes |
-| [docs/](docs/) | Handbook, module cards, SLO map (as authored) |
-| [assignments/](assignments/) | Graded prompts → Canvas |
+| [docs/](docs/) | Handbook and SLO map (as authored) |
+| [lectures/](lectures/) | Notes, and a session card when a module meets live |
+| [assignments/](assignments/) | Graded prompts → __LMS__ |
 | [docs/ai-what-to-expect.md](docs/ai-what-to-expect.md) | AI expectations |
 
 If this course publishes an HTML study hub, the README names the URL. That hub is study / self-check only.
@@ -77,7 +78,7 @@ If this course publishes an HTML study hub, the README names the URL. That hub i
 
 | Problem | Try |
 |:--|:--|
-| `repository not found` | Accept the GitHub invite; confirm the UNCG email on the account you are using |
+| `repository not found` | Accept the GitHub invite; confirm the school email on the account you are using |
 | Dev Container command missing | Install the Dev Containers extension; reopen the folder |
 | Container build fails | Docker/Podman running? Retry; first build is slower (Rust + `symkit`) |
 | Explorer empty or only `pyproject.toml` / `.venv` | Rebuild the container (**Dev Containers: Rebuild Container**). The clone is bind-mounted at `/app`. On Fedora/RHEL, SELinux can hide the tree; the Dev Container sets `label=disable`, and CLI users should keep `:Z` on `-v`. |
@@ -87,7 +88,7 @@ If this course publishes an HTML study hub, the README names the URL. That hub i
 | Wrong Python | Use the container, or `uv python list` |
 | Permission on volume mount | SELinux/Podman: check `:Z` or file ownership for your OS |
 
-Optional polish for a `.py` file you will upload to Canvas (`ruff` is already in the environment):
+Optional polish for a `.py` file you will upload to __LMS__ (`ruff` is already in the environment):
 
 ```bash
 uv run ruff format path/to/your-script.py
@@ -98,4 +99,4 @@ Notebooks are fine without ruff.
 
 ## Fixes to course materials
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Graded work still goes to **Canvas**.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Graded work still goes to **__LMS__**.

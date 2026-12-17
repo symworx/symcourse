@@ -13,5 +13,5 @@ permissions:
 
 jobs:
   release:
-    uses: uncg-msia/.github/.github/workflows/create-release.yml@main
+    uses: __GITHUB_ORG__/.github/.github/workflows/create-release.yml@main
     secrets: inherit

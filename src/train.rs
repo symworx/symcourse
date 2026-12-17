@@ -1058,11 +1058,11 @@ mod tests {
         let err = new_pack(
             &kit(),
             &NewPack {
-                name: "msia-pack".to_string(),
-                outdir: tmp.path().join("msia-pack"),
+                name: "informatics-pack".to_string(),
+                outdir: tmp.path().join("informatics-pack"),
                 title: "Nope".to_string(),
                 runtime: None,
-                preset: Some("msia".to_string()),
+                preset: Some("informatics".to_string()),
                 github_org: None,
             },
         )

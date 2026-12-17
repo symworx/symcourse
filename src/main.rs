@@ -25,6 +25,7 @@ use symcourse::{
     },
     scaffold::{
         self,
+        AddAssignments,
         NewCourse,
     },
     train::{
@@ -62,6 +63,8 @@ enum Command {
     Help,
     /// Scaffold a course repository
     New(Box<NewArgs>),
+    /// Add labs, checkpoints, or a project brief to a course
+    Add(AddArgs),
     /// Scaffold a training pack, add a task, run checks, or export a learner copy
     Train(TrainArgs),
     /// Write a department file. Shortcut for the new choice in `departments`
@@ -121,6 +124,18 @@ enum DeleteCommand {
 struct DepartmentPathArgs {
     /// File or directory (default: ~/.local/symcourse/department.yml)
     path: Option<PathBuf>,
+}
+
+#[derive(Args)]
+struct AddArgs {
+    /// Course directory (default: working directory)
+    dir: Option<PathBuf>,
+    /// Comma-separated: labs, checkpoints, projects
+    #[arg(long)]
+    assignments: String,
+    /// Substituted as __LMS__ (default: the course LMS)
+    #[arg(long)]
+    lms: Option<String>,
 }
 
 #[derive(Args)]
@@ -247,7 +262,7 @@ struct NewArgs {
     /// Identity overlay (default from catalog)
     #[arg(long)]
     org: Option<String>,
-    /// Named combo; msia = course + uv + msia. Other flags override
+    /// Named combo; informatics = course + uv + informatics. Other flags override
     #[arg(long)]
     preset: Option<String>,
     /// Substituted as __LMS__
@@ -343,6 +358,21 @@ fn run() -> Result<()> {
                     adapters: args.adapters,
                     migration_docs: !args.no_migration_docs,
                     department: args.department,
+                },
+            )
+        }
+        Some(Command::Add(args)) => {
+            let root = find_root()?;
+            let dir = match args.dir {
+                Some(path) => path,
+                None => env::current_dir()?,
+            };
+            scaffold::add_assignments(
+                &root,
+                &AddAssignments {
+                    dir,
+                    assignments: args.assignments,
+                    lms: args.lms,
                 },
             )
         }

@@ -1,9 +1,10 @@
-# Quarto project for lecture notes + Reveal slides (one .qmd per module).
+# Quarto project for lecture slides (one index.md per module).
 # Render locally; output is gitignored (`lectures/_built/`).
 #
 #   cd lectures && quarto render
 #
-# Add module-NN/index.qmd files to `render:` as you write them.
+# Add module-NN/index.md files to `render:` as you write them.
+# Leave session.md and notes.md off that list.
 project:
   type: default
   output-dir: _built

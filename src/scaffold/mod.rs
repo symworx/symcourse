@@ -4,11 +4,16 @@
 //! Course scaffold. `new` writes a course tree. Department-file commands and the
 //! migration-docs block live beside it. Training packs stay in `crate::train`.
 
+mod assignments;
 mod course;
 mod department_file;
 mod files;
 mod migration;
 
+pub use assignments::{
+    AddAssignments,
+    add_assignments,
+};
 pub use course::{
     NewCourse,
     scaffold,

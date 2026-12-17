@@ -4,8 +4,10 @@ Scaffold a **course repository**: layout, runtime, and identity. `symcourse trai
 scaffolds a **training pack**: a brief, a workspace, and a check for each task.
 Agent packs come from [symworx/symkit](https://github.com/symworx/symkit).
 
-The default is **course- and university-agnostic**. UNCG MSIA / IAN is an
-optional overlay (`--preset msia`), not the product.
+The default is **course- and university-agnostic**. Informatics is an
+optional overlay (`--preset informatics`), not the product. The stock
+department file is MSIA: it selects that overlay and the course-number
+prefix `ian`.
 
 ## Install
 
@@ -41,13 +43,13 @@ cargo install --locked symcourse
   --course-title "Applied stats" \
   --runtime uv
 
-# UNCG MSIA / IAN master (course + uv + Canvas / org remotes)
+# Informatics master (course + uv + Canvas / uncg-msia remotes)
 ./cli/symcourse new ian-6xx \
-  --preset msia \
+  --preset informatics \
   --course-number "IAN 6xx" \
   --course-title "Course title"
 
-# same MSIA pack, and only course numbers listed in the department file
+# same overlay, and only course numbers listed in the department file
 ./cli/symcourse departments
 ./cli/symcourse create department
 ./cli/symcourse edit department
@@ -64,6 +66,27 @@ cargo install --locked symcourse
 
 `--course-number` and `--course-title` are required (`--code` and `--title`
 are aliases). Existing files are skipped.
+
+## Assignment folders
+
+`symcourse new` does not create labs, checkpoints, or a project brief. Add
+the ones this course uses. The command reads `assignments/README.md` and
+skips a file that is already there. It does not change `docs/projects/`.
+
+```bash
+./cli/symcourse add --assignments labs,checkpoints,projects --lms Canvas
+./cli/symcourse add --assignments labs /path/to/course
+```
+
+| `--assignments` | Writes |
+|:--|:--|
+| `labs` | `assignments/labs/lab.md` |
+| `checkpoints` | `assignments/checkpoints/checkpoint.md` |
+| `projects` | `assignments/project/brief.md` |
+
+Copy a checkpoint to `assignments/checkpoints/module-NN.md`, and a lab to a
+named file under `assignments/labs/`. `--lms` defaults to `the course LMS`.
+`symcourse train add` remains the command that adds a training task.
 
 ## Training packs
 
@@ -149,10 +172,10 @@ org ids in the scaffolder.
 |:--|:--|:--|
 | `--shape` | `course` | Folder spine: assignments, lectures, docs, data. `training` is `symcourse train` |
 | `--runtime` | `none` | Course: `none` or `uv`. Training: `none` |
-| `--org` | `none` | Identity overlay. `msia` = Canvas, uncg-msia remotes, org release |
-| `--preset` | (none) | Named combo; `msia` = course + uv + msia. Other flags override |
-| `--lms` | `the course LMS` | Substituted as `__LMS__` (org `msia` sets Canvas unless overridden) |
-| `--github-org` | empty | Clone URLs; `msia` defaults to `uncg-msia` |
+| `--org` | `none` | Identity overlay. `informatics` = Canvas, uncg-msia remotes, org release |
+| `--preset` | (none) | Named combo; `informatics` = course + uv + informatics. Other flags override |
+| `--lms` | `the course LMS` | Substituted as `__LMS__` (org `informatics` sets Canvas unless overridden) |
+| `--github-org` | empty | Clone URLs; `informatics` defaults to `uncg-msia` |
 | `--with-pages` | off | HTML study hub + Pages workflow |
 | `--no-migration-docs` | off | Skip `migration-docs/`. Do not refresh `.gitkeep` exceptions |
 | `--department` | (none) | Department file. Checks course numbers. Fills empty org, runtime, LMS, and GitHub org |
@@ -181,7 +204,7 @@ in this checkout.
 `symcourse new` scaffolds the course and reads this file through
 `--department`.
 
-The stock file is MSIA: `org: msia`, `runtime: uv`, and the course-number
+The stock file is MSIA: `org: informatics`, `runtime: uv`, and the course-number
 prefix `ian` (`ian-6xx`, `IAN 6xx`). Edit `slug`, `name`, and
 `course_numbers` for another department. Clear `org` and `runtime` when that
 department should keep the generic templates. `--org`, `--runtime`,
@@ -191,8 +214,8 @@ name and `--course-number` must share one prefix from the file.
 ## What it writes (default)
 
 - `README.md`, `QUICKSTART.md`, `CONTRIBUTING.md`, `AGENTS.md`
-- `docs/` stubs (modules, projects, admin README/PLANNING, AI expectations)
-- `assignments/`, `lectures/` (empty `_quarto.yml`), `data/public/`
+- `docs/` stubs (projects, admin README/PLANNING, AI expectations)
+- `assignments/`, `lectures/` (README, `module/` starter, empty `_quarto.yml`), `data/public/`
 - `migration-docs/` (local legacy files; dumps stay gitignored)
 - `.gitignore` (agent trees, restricted data, `migration-docs/`)
 
