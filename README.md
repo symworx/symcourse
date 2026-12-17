@@ -67,6 +67,20 @@ cargo install --locked symcourse
 `--course-number` and `--course-title` are required (`--code` and `--title`
 are aliases). Existing files are skipped.
 
+## Setup
+
+`symcourse setup` starts by choosing a course or a training pack, then runs
+the same commands as the flags above. The department file is offered only
+on the course path. Without a terminal it prints those commands and exits.
+In a directory that already has `assignments/README.md`, it only asks which
+assignment folders to add.
+
+```bash
+./cli/symcourse setup
+```
+
+Pages, agents, and migration docs stay on their flags.
+
 ## Assignment folders
 
 `symcourse new` does not create labs, checkpoints, or a project brief. Add

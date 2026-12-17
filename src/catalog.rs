@@ -161,6 +161,21 @@ impl Catalog {
         Ok(Self { file })
     }
 
+    /// Presets whose shape is created with `symcourse new`.
+    pub fn course_preset_names(&self) -> Vec<String> {
+        self.file
+            .presets
+            .iter()
+            .filter(|(_, spec)| {
+                self.file
+                    .shapes
+                    .get(&spec.shape)
+                    .is_some_and(|shape| shape_command(shape) == "new")
+            })
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     pub fn format_list(&self) -> String {
         let c = &self.file;
         let mut lines = vec![
@@ -515,6 +530,13 @@ mod tests {
 
     fn repo_catalog() -> Catalog {
         Catalog::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog.yaml")).unwrap()
+    }
+
+    #[test]
+    fn course_presets_skip_the_training_preset() {
+        let names = repo_catalog().course_preset_names();
+        assert!(names.iter().any(|name| name == "informatics"), "{names:?}");
+        assert!(!names.iter().any(|name| name == "writing"), "{names:?}");
     }
 
     #[test]
