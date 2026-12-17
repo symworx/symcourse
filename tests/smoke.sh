@@ -23,6 +23,18 @@ trap 'rm -rf "$TMP"' EXIT
 "$CLI" list | grep -q 'writing' || fail "list writing preset"
 "$CLI" help | grep -q 'train' || fail "help train"
 "$CLI" help | grep -q '  add ' || fail "help add"
+"$CLI" help | grep -q '  setup ' || fail "help setup"
+"$CLI" setup >"$TMP/setup.txt"
+grep -q 'symcourse new <name> --course-number' "$TMP/setup.txt" || fail "setup course command"
+grep -q -- '--preset informatics' "$TMP/setup.txt" || fail "setup lists the informatics preset"
+if grep -q 'preset writing' "$TMP/setup.txt"; then
+  fail "setup must not offer the training preset"
+fi
+grep -q 'symcourse train new <name>' "$TMP/setup.txt" || fail "setup pack command"
+grep -q 'symcourse departments' "$TMP/setup.txt" || fail "setup department command"
+if grep -q 'symcourse add' "$TMP/setup.txt"; then
+  fail "setup outside a course must not offer assignment folders"
+fi
 "$CLI" list | grep -q 'Departments: symcourse departments' || fail "list departments"
 "$CLI" help | grep -q 'create department' || fail "help create department"
 "$CLI" help | grep -q 'edit department' || fail "help edit department"

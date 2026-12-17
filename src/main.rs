@@ -28,6 +28,7 @@ use symcourse::{
         AddAssignments,
         NewCourse,
     },
+    setup,
     train::{
         self,
         AddTask,
@@ -61,6 +62,8 @@ enum Command {
     List,
     /// Show usage
     Help,
+    /// Walk through a course, a training pack, or a department file
+    Setup,
     /// Scaffold a course repository
     New(Box<NewArgs>),
     /// Add labs, checkpoints, or a project brief to a course
@@ -333,6 +336,11 @@ fn run() -> Result<()> {
             writeln!(out, "Departments: symcourse departments")?;
             writeln!(out)?;
             Ok(())
+        }
+        Some(Command::Setup) => {
+            let root = find_root()?;
+            let cwd = env::current_dir()?;
+            setup::run(&root, &cwd)
         }
         Some(Command::New(args)) => {
             let root = find_root()?;

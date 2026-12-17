@@ -8,5 +8,6 @@ pub mod catalog;
 pub mod departments;
 pub mod error;
 pub mod scaffold;
+pub mod setup;
 pub mod term_menu;
 pub mod train;
