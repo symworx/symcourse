@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The course org overlay is `informatics` (`--org informatics`, `--preset informatics`). Templates use `__LMS__`, `__GITHUB_ORG__`, and `__FACULTY_DOCS__`. Stock vars stay Canvas, `uncg-msia`, and `msia-faculty`. The stock department file stays MSIA (`slug: msia`, course-number prefix `ian`) and selects that overlay.
+- Course scaffold no longer writes `docs/modules/`. A live meeting plan is `lectures/module-NN/session.md`, copied from the blank `lectures/session.md`. `symcourse new` does not create module folders. Outcomes stay in the lecture notes.
 - A training task no longer includes `author/`. The module task text is `workspace/instructions.md`. `export --learner` still skips a leftover `author/` directory.
 - `train new` runs `git init` on the local default branch. Training `AGENTS.md` and `CONTRIBUTING.md` do not name a branch.
 - The training pack README ends with one copyright line and a link to the symcourse package. Module files do not.

@@ -16,7 +16,8 @@ git checkout worx && git fetch origin
 Then open:
 
 - [QUICKSTART.md](QUICKSTART.md) — environment
-- [docs/](docs/) — handbook, module cards, and [docs/slos.md](docs/slos.md) as they are authored
+- [docs/](docs/) — handbook, projects, admin, and [docs/slos.md](docs/slos.md) as they are authored
+- [lectures/](lectures/) — notes, and a session card when a module meets live
 - [assignments/](assignments/) — graded prompts → submit on __LMS__
 - [docs/ai-what-to-expect.md](docs/ai-what-to-expect.md) — AI expectations
 
@@ -26,9 +27,9 @@ Then open:
 |:--|:--|
 | `QUICKSTART.md` | Clone, environment, smoke test |
 | `CONTRIBUTING.md` | Small materials fixes |
-| `docs/` | Handbook, modules, projects, admin notes |
+| `docs/` | Handbook, projects, admin notes |
 | `docs/ai-what-to-expect.md` | Student AI expectations |
-| `lectures/` | Notes and (optional) Quarto sources |
+| `lectures/` | Notes, optional session cards, optional Quarto sources |
 | `assignments/` | Labs and prompts → __LMS__ |
 | `data/` | Public sample data only |
 

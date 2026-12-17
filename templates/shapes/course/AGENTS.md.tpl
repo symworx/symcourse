@@ -13,7 +13,7 @@ says otherwise.
 
 1. Syllabus / __LMS__ for the term
 2. Course SLOs when present (`docs/slos.md` or `documents/slos.md`)
-3. Module cards and assignment objectives (must not contradict 1–2)
+3. Session cards (`lectures/module-NN/session.md`) and assignment objectives (must not contradict 1–2)
 4. The instructor of record
 
 **Do not invent** learning outcomes, syllabus dates, grading weights, student
@@ -45,7 +45,7 @@ Open pull requests against `worx`. Follow the course `CONTRIBUTING.md` when pres
 
 ## Agent behavior
 
-- Match existing module cards, lecture notes, and assignment structure before
+- Match existing session cards, lecture notes, and assignment structure before
   adding new formats.
 - Prefer short, accurate, runnable examples over long lectures.
 - When unsure whether content is redistributable or student-safe, **ask**

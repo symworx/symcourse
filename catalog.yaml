@@ -17,11 +17,11 @@ defaults:
   lms: the course LMS
 
 presets:
-  msia:
-    description: UNCG MSIA / IAN course master
+  informatics:
+    description: Informatics course master (course, uv, org remotes)
     shape: course
     runtime: uv
-    org: msia
+    org: informatics
   writing:
     description: Rubric pack with no language runtime
     shape: training
@@ -38,7 +38,6 @@ shapes:
     dirs:
       - assignments
       - data/public
-      - docs/modules
       - docs/projects
       - docs/admin
       - lectures
@@ -57,8 +56,6 @@ shapes:
         dest: .gitignore
       - src: shapes/course/docs/ai-what-to-expect.md.tpl
         dest: docs/ai-what-to-expect.md
-      - src: shapes/course/docs/modules/README.md.tpl
-        dest: docs/modules/README.md
       - src: shapes/course/docs/projects/README.md.tpl
         dest: docs/projects/README.md
       - src: shapes/course/docs/admin/README.md.tpl
@@ -71,6 +68,8 @@ shapes:
         dest: data/README.md
       - src: shapes/course/lectures/README.md.tpl
         dest: lectures/README.md
+      - src: shapes/course/lectures/session.md.tpl
+        dest: lectures/session.md
       - src: shapes/course/lectures/_quarto.yml.tpl
         dest: lectures/_quarto.yml
   training:
@@ -121,8 +120,8 @@ runtimes:
 orgs:
   none:
     description: LMS-neutral identity (shape files use __LMS__)
-  msia:
-    description: UNCG MSIA conventions (Canvas, org remotes, reusable release)
+  informatics:
+    description: Informatics conventions (LMS, org remotes, reusable release)
     vars:
       LMS: Canvas
       GITHUB_ORG: uncg-msia
@@ -131,18 +130,17 @@ orgs:
     dirs:
       - .github/workflows
     files:
-      - src: orgs/msia/README.md.tpl
+      - src: orgs/informatics/README.md.tpl
         dest: README.md
-      - src: orgs/msia/QUICKSTART.md.tpl
+      - src: orgs/informatics/QUICKSTART.md.tpl
         dest: QUICKSTART.md
-      - src: orgs/msia/CONTRIBUTING.md.tpl
+      - src: orgs/informatics/CONTRIBUTING.md.tpl
         dest: CONTRIBUTING.md
-      - src: orgs/msia/AGENTS.md.tpl
+      - src: orgs/informatics/AGENTS.md.tpl
         dest: AGENTS.md
-      - src: orgs/msia/docs/ai-what-to-expect.md.tpl
+      - src: orgs/informatics/docs/ai-what-to-expect.md.tpl
         dest: docs/ai-what-to-expect.md
-    copies:
-      - src: orgs/msia/release.yml
+      - src: orgs/informatics/release.yml.tpl
         dest: .github/workflows/release.yml
 
 extras:

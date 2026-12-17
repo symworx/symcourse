@@ -247,7 +247,7 @@ struct NewArgs {
     /// Identity overlay (default from catalog)
     #[arg(long)]
     org: Option<String>,
-    /// Named combo; msia = course + uv + msia. Other flags override
+    /// Named combo; informatics = course + uv + informatics. Other flags override
     #[arg(long)]
     preset: Option<String>,
     /// Substituted as __LMS__

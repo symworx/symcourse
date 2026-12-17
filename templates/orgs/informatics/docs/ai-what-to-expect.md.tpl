@@ -1,6 +1,6 @@
 # AI in this course — what to expect
 
-Short guide for **students** in UNCG ILRS / MSIA courses. Your published **course-handbook and Canvas** win if anything here differs for a specific term.
+Short guide for **students** in informatics courses. Your published **course handbook and __LMS__** win if anything here differs for a specific term.
 
 ## Preamble
 
@@ -53,7 +53,7 @@ If you are unsure whether a file is allowed, **ask the instructor before** using
 
 ## Honesty and disclosure
 
-- If the course-handbook or assignment asks you to **disclose** AI use, do so briefly (what tool, what for). A Canvas checkbox or one sentence is enough when that is what is requested.
+- If the course handbook or assignment asks you to **disclose** AI use, do so briefly (what tool, what for). An __LMS__ checkbox or one sentence is enough when that is what is requested.
 - Fabricating sources, results, or “I ran this” when you did not is an integrity issue—with or without AI—and only harms your understanding.
 
 ## How this relates to coding agents and project files
@@ -64,7 +64,7 @@ You are not required to use local agents unless the course says so. Browser-base
 
 ## When policies conflict
 
-1. **course-handbook / Canvas for your term**
+1. **course handbook / __LMS__ for your term**
 2. This document (this repository’s copy)
 3. Informal advice from tools or classmates
 
@@ -74,4 +74,4 @@ Ask the instructor or TA early—especially about data and disclosure—before a
 
 ---
 
-*Org default from [csymd/symcourse](https://github.com/csymd/symcourse) (`--org msia`). Courses may ship a localized copy.*
+*Org default from [csymd/symcourse](https://github.com/csymd/symcourse) (`--org informatics`). Courses may ship a localized copy.*

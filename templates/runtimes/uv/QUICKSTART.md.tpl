@@ -68,7 +68,8 @@ Expected: one line starting with `ok` and version numbers.
 | Start here | Why |
 |:--|:--|
 | [README.md](README.md) | Course identity |
-| [docs/](docs/) | Handbook, module cards, SLO map (as authored) |
+| [docs/](docs/) | Handbook and SLO map (as authored) |
+| [lectures/](lectures/) | Notes, and a session card when a module meets live |
 | [assignments/](assignments/) | Graded prompts → __LMS__ |
 | [docs/ai-what-to-expect.md](docs/ai-what-to-expect.md) | AI expectations |
 

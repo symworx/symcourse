@@ -18,7 +18,7 @@ trap 'rm -rf "$TMP"' EXIT
 "$CLI" -h >/dev/null
 "$CLI" list | grep -q 'shape    course' || fail "list defaults"
 "$CLI" list | grep -q 'preset' || true
-"$CLI" list | grep -q 'msia' || fail "list msia"
+"$CLI" list | grep -q 'informatics' || fail "list informatics"
 "$CLI" list | grep -q 'training' || fail "list training shape"
 "$CLI" list | grep -q 'writing' || fail "list writing preset"
 "$CLI" help | grep -q 'train' || fail "help train"
@@ -88,6 +88,15 @@ T1="$TMP/bio-101"
 [[ -f "$T1/README.md" ]] || fail "README"
 [[ -f "$T1/assignments/README.md" ]] || fail "assignments"
 [[ -f "$T1/lectures/_quarto.yml" ]] || fail "quarto yml"
+[[ -f "$T1/lectures/session.md" ]] || fail "session card blank"
+[[ -f "$T1/lectures/README.md" ]] || fail "lectures README"
+grep -q 'lectures/module-NN/session.md' "$T1/lectures/README.md" || fail "lectures README names session.md"
+grep -q 'the course LMS' "$T1/lectures/session.md" || fail "session card LMS"
+[[ ! -e "$T1/docs/modules" ]] || fail "must not write docs/modules"
+[[ ! -d "$T1/lectures/module-01" ]] || fail "must not create a module folder"
+if grep -q 'docs/modules' "$T1/README.md" "$T1/lectures/README.md" "$T1/QUICKSTART.md"; then
+  fail "course docs must not mention docs/modules"
+fi
 [[ -f "$T1/docs/admin/PLANNING.md" ]] || fail "admin PLANNING"
 [[ -d "$T1/.git" ]] || fail "git init"
 git -C "$T1" branch --show-current | grep -qx worx || fail "default branch worx"
@@ -180,22 +189,25 @@ T2="$TMP/hub-pages"
 grep -q "example-edu.github.io/hub-pages" "$T2/site/README.md" || fail "pages URL from github-org"
 if grep -q "uncg-msia" "$T2/site/index.html"; then fail "generic pages must not mention uncg-msia"; fi
 
-# MSIA preset (today's IAN shape)
+# Informatics preset (stock remotes are uncg-msia / Canvas)
 T3="$TMP/ian-6xx"
 "$CLI" new ian-6xx "$T3" \
-  --preset msia \
+  --preset informatics \
   --course-number "IAN 6xx" \
-  --course-title "MSIA Course" \
+  --course-title "Informatics course" \
   --no-agents
-[[ -f "$T3/Containerfile" ]] || fail "preset msia Containerfile"
-[[ -f "$T3/.github/workflows/release.yml" ]] || fail "msia release workflow"
-grep -q "uncg-msia" "$T3/README.md" || fail "msia README org"
-grep -q "Canvas" "$T3/QUICKSTART.md" || fail "msia QUICKSTART Canvas"
-grep -q "msia-faculty" "$T3/CONTRIBUTING.md" || fail "msia faculty docs"
+[[ -f "$T3/Containerfile" ]] || fail "preset informatics Containerfile"
+[[ -f "$T3/.github/workflows/release.yml" ]] || fail "informatics release workflow"
+grep -q "uncg-msia/.github/.github/workflows/create-release.yml" "$T3/.github/workflows/release.yml" || fail "informatics release uses github org"
+grep -q "uncg-msia" "$T3/README.md" || fail "informatics README org"
+grep -q "Canvas" "$T3/QUICKSTART.md" || fail "informatics QUICKSTART Canvas"
+grep -q "Canvas" "$T3/lectures/session.md" || fail "informatics session card LMS"
+[[ ! -e "$T3/docs/modules" ]] || fail "informatics must not write docs/modules"
+grep -q "msia-faculty" "$T3/CONTRIBUTING.md" || fail "informatics faculty docs"
 if grep -q develop "$T3/CONTRIBUTING.md" "$T3/README.md" "$T3/AGENTS.md" "$T3/QUICKSTART.md"; then
-  fail "msia course docs must not name develop"
+  fail "informatics course docs must not name develop"
 fi
-grep -q 'worx' "$T3/CONTRIBUTING.md" || fail "msia CONTRIBUTING targets worx"
+grep -q 'worx' "$T3/CONTRIBUTING.md" || fail "informatics CONTRIBUTING targets worx"
 
 # department file: MSIA pack plus the ian course-number check
 T_DEPT="$TMP/ian-dept"
@@ -205,7 +217,7 @@ T_DEPT="$TMP/ian-dept"
   --department "$TMP/department.yml" \
   --no-agents
 [[ -f "$T_DEPT/Containerfile" ]] || fail "department runtime uv"
-[[ -f "$T_DEPT/.github/workflows/release.yml" ]] || fail "department msia release workflow"
+[[ -f "$T_DEPT/.github/workflows/release.yml" ]] || fail "department informatics release workflow"
 grep -q "uncg-msia/ian-dept" "$T_DEPT/README.md" || fail "department README org"
 grep -q "Canvas" "$T_DEPT/QUICKSTART.md" || fail "department QUICKSTART Canvas"
 grep -q 'branches: \[worx, main\]' "$T2/.github/workflows/pages.yml" || fail "pages workflow branches"
@@ -228,8 +240,8 @@ fi
 if "$CLI" train new no-title "$TMP/no-title" >/dev/null 2>&1; then
   fail "train new without --title must fail"
 fi
-if "$CLI" train new msia-pack "$TMP/msia-pack" --title "Nope" --preset msia >/dev/null 2>&1; then
-  fail "train new must reject the msia preset"
+if "$CLI" train new informatics-pack "$TMP/informatics-pack" --title "Nope" --preset informatics >/dev/null 2>&1; then
+  fail "train new must reject the informatics preset"
 fi
 if "$CLI" train new uv-pack "$TMP/uv-pack" --title "Nope" --runtime uv >/dev/null 2>&1; then
   fail "train new must reject runtime uv"
