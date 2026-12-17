@@ -42,10 +42,17 @@ use crate::{
     },
 };
 
-const START: [&str; 4] = ["course", "training pack", "department file", "quit"];
+const START: [&str; 3] = ["course", "training pack", "quit"];
+const COURSE_START: [&str; 3] = ["new course", "department file", "back"];
 
 enum Flow {
     Continue,
+    Stop,
+}
+
+enum CourseGate {
+    Proceed(Option<PathBuf>),
+    Back,
     Stop,
 }
 
@@ -94,7 +101,7 @@ pub(crate) fn run_lines(
     if is_course(cwd) {
         return assignments_lines(root, cwd, None, reader, out).map(|_| ());
     }
-    write_intro(out, department)?;
+    write_intro(out)?;
     loop {
         for action in START {
             writeln!(out, "{action}")?;
@@ -106,16 +113,9 @@ pub(crate) fn run_lines(
         let flow = match choice.as_str() {
             "course" => course_lines(root, cwd, department, &presets, reader, out)?,
             "pack" | "training pack" => pack_lines(root, cwd, reader, out)?,
-            "department" | "department file" => {
-                open_department(root, out)?;
-                Flow::Continue
-            }
             "quit" | "q" | "" => return Ok(()),
             other => {
-                writeln!(
-                    out,
-                    "choose course, training pack, department file, or quit (got '{other}')"
-                )?;
+                writeln!(out, "choose course, training pack, or quit (got '{other}')")?;
                 Flow::Continue
             }
         };
@@ -134,7 +134,7 @@ fn run_arrows(root: &Path, cwd: &Path, department: Option<&Path>) -> Result<()> 
     }
     {
         let mut out = io::stdout();
-        write_intro(&mut out, department)?;
+        write_intro(&mut out)?;
         writeln!(out, "Arrow keys move. Enter selects. q or Ctrl-C quits.")?;
         writeln!(out)?;
     }
@@ -149,11 +149,6 @@ fn run_arrows(root: &Path, cwd: &Path, department: Option<&Path>) -> Result<()> 
         let flow = match choice {
             "course" => course_arrows(root, cwd, department, &presets)?,
             "training pack" => pack_arrows(root, cwd)?,
-            "department file" => {
-                let dest = default_department_file()?;
-                departments::run(root, &dest)?;
-                Flow::Continue
-            }
             "quit" => return Ok(()),
             _ => Flow::Continue,
         };
@@ -163,20 +158,22 @@ fn run_arrows(root: &Path, cwd: &Path, department: Option<&Path>) -> Result<()> 
     }
 }
 
-fn write_intro(out: &mut impl Write, department: Option<&Path>) -> Result<()> {
+fn write_intro(out: &mut impl Write) -> Result<()> {
+    writeln!(out, "Setup writes a course or a training pack.")?;
     writeln!(
         out,
-        "Setup writes a course, a training pack, or opens the department menu."
+        "Direct commands: symcourse new, symcourse train new, symcourse add."
     )?;
-    writeln!(
-        out,
-        "Direct commands: symcourse new, symcourse train new, symcourse departments, symcourse add."
-    )?;
-    if let Some(path) = department {
-        writeln!(out)?;
-        writeln!(out, "Department file: {}", path.display())?;
-        writeln!(out, "Course numbers must match that file.")?;
-    }
+    writeln!(out)?;
+    Ok(())
+}
+
+fn write_department_note(out: &mut impl Write, department: Option<&Path>) -> Result<()> {
+    let Some(path) = department else {
+        return Ok(());
+    };
+    writeln!(out, "Department file: {}", path.display())?;
+    writeln!(out, "Course numbers must match that file.")?;
     writeln!(out)?;
     Ok(())
 }
@@ -215,6 +212,11 @@ fn course_lines(
     reader: &mut impl BufRead,
     out: &mut impl Write,
 ) -> Result<Flow> {
+    let department = match course_gate_lines(root, department.map(Path::to_path_buf), reader, out)? {
+        CourseGate::Proceed(path) => path,
+        CourseGate::Back => return Ok(Flow::Continue),
+        CourseGate::Stop => return Ok(Flow::Stop),
+    };
     let Some(name) = prompt_required(out, reader, "Directory name")? else {
         return Ok(Flow::Stop);
     };
@@ -232,7 +234,7 @@ fn course_lines(
     finish_course(
         root,
         cwd,
-        department,
+        department.as_deref(),
         &CourseAnswers {
             name,
             number,
@@ -245,6 +247,11 @@ fn course_lines(
 }
 
 fn course_arrows(root: &Path, cwd: &Path, department: Option<&Path>, presets: &[String]) -> Result<Flow> {
+    let department = match course_gate_arrows(root, department.map(Path::to_path_buf))? {
+        CourseGate::Proceed(path) => path,
+        CourseGate::Back => return Ok(Flow::Continue),
+        CourseGate::Stop => return Ok(Flow::Stop),
+    };
     let (name, number, title) = {
         let mut reader = io::stdin().lock();
         let mut out = io::stdout();
@@ -272,7 +279,7 @@ fn course_arrows(root: &Path, cwd: &Path, department: Option<&Path>, presets: &[
     finish_course(
         root,
         cwd,
-        department,
+        department.as_deref(),
         &CourseAnswers {
             name,
             number,
@@ -282,6 +289,56 @@ fn course_arrows(root: &Path, cwd: &Path, department: Option<&Path>, presets: &[
         &mut reader,
         &mut out,
     )
+}
+
+fn course_gate_lines(
+    root: &Path,
+    mut department: Option<PathBuf>,
+    reader: &mut impl BufRead,
+    out: &mut impl Write,
+) -> Result<CourseGate> {
+    loop {
+        write_department_note(out, department.as_deref())?;
+        for action in COURSE_START {
+            writeln!(out, "{action}")?;
+        }
+        let choice = match prompt(out, reader, "> ")? {
+            None => return Ok(CourseGate::Stop),
+            Some(value) => value.to_ascii_lowercase(),
+        };
+        match choice.as_str() {
+            "new course" | "new" | "course" => return Ok(CourseGate::Proceed(department)),
+            "department" | "department file" => {
+                open_department(root, out)?;
+                department = existing_department();
+            }
+            "back" | "b" | "quit" | "q" | "" => return Ok(CourseGate::Back),
+            other => writeln!(out, "choose new course, department file, or back (got '{other}')")?,
+        }
+    }
+}
+
+fn course_gate_arrows(root: &Path, mut department: Option<PathBuf>) -> Result<CourseGate> {
+    loop {
+        let choice = {
+            let mut out = io::stdout();
+            write_department_note(&mut out, department.as_deref())?;
+            match term_menu::select_index(&mut out, &COURSE_START).map_err(menu_error)? {
+                Choice::Chosen(index) => COURSE_START[index],
+                Choice::Back => return Ok(CourseGate::Back),
+                Choice::Quit => return Ok(CourseGate::Stop),
+            }
+        };
+        match choice {
+            "new course" => return Ok(CourseGate::Proceed(department)),
+            "department file" => {
+                let dest = default_department_file()?;
+                departments::run(root, &dest)?;
+                department = existing_department();
+            }
+            _ => return Ok(CourseGate::Back),
+        }
+    }
 }
 
 /// `Ok(None)` is EOF. `Ok(Some(None))` returns to the first menu.
@@ -612,7 +669,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let text = lines(tmp.path(), None, "create\nquit\n");
         assert!(
-            text.contains("choose course, training pack, department file, or quit (got 'create')"),
+            text.contains("choose course, training pack, or quit (got 'create')"),
             "{text}"
         );
     }
@@ -623,7 +680,7 @@ mod tests {
         let text = lines(
             tmp.path(),
             None,
-            "course\n\nbio-101\nBIO 101\nIntro Biology\nplain\ny\nn\nn\n",
+            "course\nnew course\n\nbio-101\nBIO 101\nIntro Biology\nplain\ny\nn\nn\n",
         );
         let course = tmp.path().join("bio-101");
         assert!(course.join("assignments/README.md").is_file(), "{text}");
@@ -645,7 +702,7 @@ mod tests {
         let text = lines(
             tmp.path(),
             None,
-            "course\nian-6xx\nIAN 6xx\nCourse title\ninformatics\nn\nn\nn\nquit\n",
+            "course\nnew course\nian-6xx\nIAN 6xx\nCourse title\ninformatics\nn\nn\nn\nquit\n",
         );
         assert!(tmp.path().join("ian-6xx/Containerfile").is_file(), "{text}");
         assert!(
@@ -669,11 +726,39 @@ mod tests {
         let text = lines(
             tmp.path(),
             Some(&department),
-            "course\nbio-101\nBIO 101\nIntro Biology\nplain\nquit\n",
+            "course\nnew course\nbio-101\nBIO 101\nIntro Biology\nplain\nquit\n",
         );
         assert!(text.contains("not a msia course number"), "{text}");
         assert!(!tmp.path().join("bio-101").exists());
         assert!(text.contains("Department file:"), "{text}");
+        assert!(text.contains("Course numbers must match that file."), "{text}");
+    }
+
+    #[test]
+    fn department_file_is_only_on_the_course_path() {
+        let tmp = tempfile::tempdir().unwrap();
+        let department = tmp.path().join("department.yml");
+        fs::write(
+            &department,
+            "version: 1\nslug: msia\nname: MSIA\norg: informatics\ncourse_numbers:\n  - ian\n",
+        )
+        .unwrap();
+        let skipped = lines(tmp.path(), Some(&department), "department\nquit\n");
+        assert!(
+            skipped.contains("choose course, training pack, or quit (got 'department')"),
+            "{skipped}"
+        );
+        assert!(!skipped.contains("Department file:"), "{skipped}");
+        let course = lines(tmp.path(), Some(&department), "course\nback\nquit\n");
+        assert!(course.contains("Department file:"), "{course}");
+        assert!(course.contains("Course numbers must match that file."), "{course}");
+        assert!(!course.contains("Directory name"), "{course}");
+        let pack = lines(tmp.path(), Some(&department), "pack\nskip-dept\nSkip Dept\nquit\n");
+        assert!(!pack.contains("Department file:"), "{pack}");
+        assert!(
+            pack.contains(">>> symcourse train new skip-dept --title \"Skip Dept\""),
+            "{pack}"
+        );
     }
 
     #[test]

@@ -69,10 +69,11 @@ are aliases). Existing files are skipped.
 
 ## Setup
 
-`symcourse setup` walks through a course, a training pack, or the department
-menu, then runs the same commands as the flags above. Without a terminal it
-prints those commands and exits. In a directory that already has
-`assignments/README.md`, it only asks which assignment folders to add.
+`symcourse setup` starts by choosing a course or a training pack, then runs
+the same commands as the flags above. The department file is offered only
+on the course path. Without a terminal it prints those commands and exits.
+In a directory that already has `assignments/README.md`, it only asks which
+assignment folders to add.
 
 ```bash
 ./cli/symcourse setup

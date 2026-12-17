@@ -62,7 +62,7 @@ enum Command {
     List,
     /// Show usage
     Help,
-    /// Walk through a course, a training pack, or a department file
+    /// Walk through a course or a training pack
     Setup,
     /// Scaffold a course repository
     New(Box<NewArgs>),
