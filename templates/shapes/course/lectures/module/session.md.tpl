@@ -1,4 +1,4 @@
-# Module —
+# Module
 
 Live meeting plan. Outcomes live in the notes. Do not put calendar due dates here.
 
@@ -7,9 +7,7 @@ Live meeting plan. Outcomes live in the notes. Do not put calendar due dates her
 - **Status:**
 - **Session focus:**
 - **Notes:** [`notes.md`](notes.md)
-- **Slides:** [`index.qmd`](index.qmd)
-- **Prior:**
-- **Next:**
+- **Slides:** [`index.md`](index.md)
 - **__LMS__:** submit graded work on **__LMS__**
 
 ## Walk-through

@@ -68,8 +68,12 @@ shapes:
         dest: data/README.md
       - src: shapes/course/lectures/README.md.tpl
         dest: lectures/README.md
-      - src: shapes/course/lectures/session.md.tpl
-        dest: lectures/session.md
+      - src: shapes/course/lectures/module/index.md.tpl
+        dest: lectures/module/index.md
+      - src: shapes/course/lectures/module/notes.md.tpl
+        dest: lectures/module/notes.md
+      - src: shapes/course/lectures/module/session.md.tpl
+        dest: lectures/module/session.md
       - src: shapes/course/lectures/_quarto.yml.tpl
         dest: lectures/_quarto.yml
   training:

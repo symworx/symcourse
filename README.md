@@ -67,6 +67,27 @@ cargo install --locked symcourse
 `--course-number` and `--course-title` are required (`--code` and `--title`
 are aliases). Existing files are skipped.
 
+## Assignment folders
+
+`symcourse new` does not create labs, checkpoints, or a project brief. Add
+the ones this course uses. The command reads `assignments/README.md` and
+skips a file that is already there. It does not change `docs/projects/`.
+
+```bash
+./cli/symcourse add --assignments labs,checkpoints,projects --lms Canvas
+./cli/symcourse add --assignments labs /path/to/course
+```
+
+| `--assignments` | Writes |
+|:--|:--|
+| `labs` | `assignments/labs/lab.md` |
+| `checkpoints` | `assignments/checkpoints/checkpoint.md` |
+| `projects` | `assignments/project/brief.md` |
+
+Copy a checkpoint to `assignments/checkpoints/module-NN.md`, and a lab to a
+named file under `assignments/labs/`. `--lms` defaults to `the course LMS`.
+`symcourse train add` remains the command that adds a training task.
+
 ## Training packs
 
 `symcourse train` does not read a department file and does not install agents.
@@ -194,7 +215,7 @@ name and `--course-number` must share one prefix from the file.
 
 - `README.md`, `QUICKSTART.md`, `CONTRIBUTING.md`, `AGENTS.md`
 - `docs/` stubs (projects, admin README/PLANNING, AI expectations)
-- `assignments/`, `lectures/` (README, blank `session.md`, empty `_quarto.yml`), `data/public/`
+- `assignments/`, `lectures/` (README, `module/` starter, empty `_quarto.yml`), `data/public/`
 - `migration-docs/` (local legacy files; dumps stay gitignored)
 - `.gitignore` (agent trees, restricted data, `migration-docs/`)
 
